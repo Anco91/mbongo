@@ -1,6 +1,6 @@
 ---
 id: transfer-integrity
-status: ready
+status: done
 branch: claude/change-a-delivery-pr119-umj7p7
 tier: medium
 locked_at: f799a3e
