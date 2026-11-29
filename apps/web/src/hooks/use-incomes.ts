@@ -182,7 +182,6 @@ export function useConfirmIncome(): UseMutationResult<
       void queryClient.invalidateQueries({
         queryKey: incomeQueries.detail(id).queryKey,
       });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }
@@ -204,7 +203,6 @@ export function useLinkIncome(): UseMutationResult<
         queryKey: transactionQueries.all(),
       });
       void queryClient.invalidateQueries({ queryKey: incomeQueries.all() });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
     },
   });
 }

@@ -53,7 +53,9 @@ export function usePrepareMonthlyBudget(): UseMutationResult<
       void queryClient.invalidateQueries({
         queryKey: monthlyBudgetQueries.detail(month).queryKey,
       });
-      void queryClient.invalidateQueries({ queryKey: ['dashboard'] });
+      void queryClient.invalidateQueries({
+        queryKey: monthlyBudgetQueries.all(),
+      });
     },
   });
 }

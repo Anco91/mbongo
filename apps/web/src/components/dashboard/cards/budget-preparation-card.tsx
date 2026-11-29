@@ -14,7 +14,12 @@ import { Button } from '@/components/ui/button';
 import { useMonthlyBudget } from '@/hooks/use-monthly-budget';
 import { useAccounts } from '@/hooks/use-accounts';
 import { formatAmount } from '@/lib/format';
-import { currentMonthKey, monthLongLabel } from '@/lib/month-navigation';
+import {
+  currentMonthKey,
+  monthLongLabel,
+  shiftMonthKey,
+} from '@/lib/month-navigation';
+import { isPreparationEntryMonth } from '@mbongo/shared';
 import Link from 'next/link';
 import { JSX } from 'react';
 
@@ -32,9 +37,16 @@ export function BudgetPreparationCard({
   const { data: accounts } = useAccounts();
   const { data: monthlyBudget } = useMonthlyBudget(selectedMonth);
 
-  // Only show for current month
+  // Only show for the current month and the next one
   const currentMonth = currentMonthKey();
-  if (selectedMonth !== currentMonth) return null;
+  if (!isPreparationEntryMonth(selectedMonth, currentMonth)) return null;
+  const nextMonth = shiftMonthKey(currentMonth, 1);
+  const nextLink =
+    selectedMonth === currentMonth ? (
+      <Link href={`/budget/${nextMonth}`} className="block mt-3">
+        <Button variant="outline">Préparer {monthLongLabel(nextMonth)}</Button>
+      </Link>
+    ) : null;
 
   // First launch: no active account
   const hasActiveAccount =
@@ -76,6 +88,7 @@ export function BudgetPreparationCard({
           <Link href={`/budget/${selectedMonth}`}>
             <Button variant="outline">Modifier</Button>
           </Link>
+          {nextLink}
         </CardContent>
       </Card>
     );
@@ -101,6 +114,7 @@ export function BudgetPreparationCard({
         <Link href={`/budget/${selectedMonth}`}>
           <Button>Préparer le mois</Button>
         </Link>
+        {nextLink}
       </CardContent>
     </Card>
   );

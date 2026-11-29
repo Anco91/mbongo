@@ -30,7 +30,11 @@ import {
   DashboardFullscreenCharts,
   type FullscreenChart,
 } from './dashboard-fullscreen-charts';
-import { currentMonthKey, shiftMonthKey } from '@/lib/month-navigation';
+import {
+  currentMonthKey,
+  isValidMonthKey,
+  shiftMonthKey,
+} from '@/lib/month-navigation';
 import { useDashboardData } from './use-dashboard-data';
 import { useMembers } from '@/hooks/use-members';
 import { useAccounts } from '@/hooks/use-accounts';
@@ -48,7 +52,14 @@ export function DashboardContent(): JSX.Element {
   // Mois consulté (M4, design D3) : curseur « ‹ mois › » + swipe. Le
   // défaut est le mois courant ; le patrimoine et les alertes restent
   // l'état du jour, quel que soit le mois affiché.
-  const [selectedMonth, setSelectedMonth] = useState(currentMonthKey);
+  // Il vit dans l'URL (`?month=`) : « Terminer » du wizard y atterrit.
+  const [monthParam, setMonthParam] = useQueryState(
+    'month',
+    parseAsString.withDefault(currentMonthKey())
+  );
+  const selectedMonth = isValidMonthKey(monthParam)
+    ? monthParam
+    : currentMonthKey();
   // Closed accounts are hidden from the charts by default.
   const [showClosed, setShowClosed] = useState(false);
   // Fullscreen charts scope: null = whole household, else one member's
@@ -131,10 +142,17 @@ export function DashboardContent(): JSX.Element {
     [convert, displayCurrency]
   );
 
+  const setSelectedMonth = useCallback(
+    (month: string): void => {
+      void setMonthParam(month);
+    },
+    [setMonthParam]
+  );
+
   const changeMonth = useCallback(
-    (direction: number) =>
-      setSelectedMonth((current) => shiftMonthKey(current, direction)),
-    []
+    (direction: number): void =>
+      setSelectedMonth(shiftMonthKey(selectedMonth, direction)),
+    [selectedMonth, setSelectedMonth]
   );
 
   return (

@@ -145,9 +145,8 @@ export function computeMonthPlan(input: MonthPlanInput): MonthPlan {
     monthKey,
     expectedPayments,
     chargesTotal,
-    // Advisor stub (change D): the Executor returns budget.paymentsTotal / budget.provisionsTotal.
-    paymentsTotal: 0,
-    provisionsTotal: 0,
+    paymentsTotal: budget.paymentsTotal,
+    provisionsTotal: budget.provisionsTotal,
     incomeTotal,
     remaining: round2(incomeTotal - chargesTotal),
     startBalances,

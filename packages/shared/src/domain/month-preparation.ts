@@ -7,13 +7,18 @@
  * B3: finishing the wizard records the start balance of the accounts, for a
  * month that has started.
  *
- * Advisor stub: the Executor replaces the bodies (they throw
- * `not implemented`) and keeps the exported names and signatures.
- *
  * @packageDocumentation
  */
+import { addMonths, format, parse } from 'date-fns';
 import type { Account } from '../schemas/account';
 import type { AccountBalances } from '../lib/calculation/month-journey';
+
+function shiftMonth(month: string, delta: number): string {
+  return format(
+    addMonths(parse(month, 'yyyy-MM', new Date()), delta),
+    'yyyy-MM'
+  );
+}
 
 /** Months allowed before and after the current month. */
 export const PREPARE_WINDOW_MONTHS = 12;
@@ -29,9 +34,10 @@ export function checkPreparableMonth(
   month: string,
   currentMonth: string
 ): string | null {
-  void month;
-  void currentMonth;
-  throw new Error('not implemented');
+  const min = shiftMonth(currentMonth, -PREPARE_WINDOW_MONTHS);
+  const max = shiftMonth(currentMonth, PREPARE_WINDOW_MONTHS);
+  if (month >= min && month <= max) return null;
+  return `Month ${month} cannot be prepared: allowed from ${min} to ${max}`;
 }
 
 /**
@@ -43,9 +49,10 @@ export function isPreparationEntryMonth(
   selectedMonth: string,
   currentMonth: string
 ): boolean {
-  void selectedMonth;
-  void currentMonth;
-  throw new Error('not implemented');
+  return (
+    selectedMonth === currentMonth ||
+    selectedMonth === shiftMonth(currentMonth, 1)
+  );
 }
 
 /** One row of the body of `PUT /api/month-start-balances/{month}`. */
@@ -77,6 +84,14 @@ export interface StartBalancesToSaveInput {
 export function startBalancesToSave(
   input: StartBalancesToSaveInput
 ): StartBalanceRow[] {
-  void input;
-  throw new Error('not implemented');
+  const { month, currentMonth, accounts, suggested, saved } = input;
+  if (month > currentMonth) return [];
+  return accounts
+    .filter((account) => account.status === 'ACTIVE' && !(account.id in saved))
+    .map((account) => ({
+      accountId: account.id,
+      balance:
+        Math.round((suggested[account.id] ?? account.openingBalance) * 100) /
+        100,
+    }));
 }
