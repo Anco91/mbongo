@@ -7,7 +7,9 @@
  */
 
 import { prisma } from '@/server/db';
-import { MonthlyBudget } from '@mbongo/shared';
+import { format } from 'date-fns';
+import { checkPreparableMonth, MonthlyBudget } from '@mbongo/shared';
+import { HttpError } from '@/server/common/http';
 
 export class MonthlyBudgetService {
   /**
@@ -24,8 +26,11 @@ export class MonthlyBudgetService {
   /**
    * Prepare a month (idempotent upsert).
    * Marks the month as prepared with the current timestamp.
+   * Refuses (422) a month outside the window around `now`.
    */
-  async prepare(month: string): Promise<MonthlyBudget> {
+  async prepare(month: string, now: Date = new Date()): Promise<MonthlyBudget> {
+    const refusal = checkPreparableMonth(month, format(now, 'yyyy-MM'));
+    if (refusal) throw new HttpError(422, { message: refusal });
     const row = await prisma.monthlyBudget.upsert({
       where: { month },
       update: { preparedAt: new Date() },

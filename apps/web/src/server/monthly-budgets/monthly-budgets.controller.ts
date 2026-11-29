@@ -43,8 +43,8 @@ export class MonthlyBudgetsController {
       // Validate month key
       monthKeySchema.parse(month);
 
-      // Parse optional body (validate but discard - prepare is idempotent)
-      await parseBody(request, prepareMonthlyBudgetSchema).catch(() => ({}));
+      // Body carries no data (prepare is idempotent): reject anything invalid
+      await parseBody(request, prepareMonthlyBudgetSchema);
 
       const budget = await this.budgets.prepare(month);
       return toSuccessResponse(budget);

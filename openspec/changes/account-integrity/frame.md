@@ -75,3 +75,5 @@ Proof of failure: `cd apps/web && npx jest __tests__/account-integrity` → 57 f
 |---|---|---|---|
 
 ## Handoffs
+
+- `docs/handoffs/20261129-1325-account-integrity.md` — change merged (PR #121).

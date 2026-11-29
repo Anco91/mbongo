@@ -15,7 +15,13 @@ import { IncomesStep } from './steps/incomes-step';
 import { ChargesStep } from './steps/charges-step';
 import { AccountsStep } from './steps/accounts-step';
 import { RecapStep } from './steps/recap-step';
+import { FormError } from '@/components/form/form-error';
+import { useAccounts } from '@/hooks/use-accounts';
 import { usePrepareMonthlyBudget } from '@/hooks/use-monthly-budget';
+import { useSaveMonthStartBalances } from '@/hooks/use-month-start-balances';
+import { currentMonthKey } from '@/lib/month-navigation';
+import { useMonthStart } from './use-month-start';
+import { startBalancesToSave } from '@mbongo/shared';
 import { useRouter } from 'next/navigation';
 import { JSX } from 'react';
 
@@ -32,7 +38,11 @@ export function BudgetView({
 }: BudgetViewProps): JSX.Element {
   const [currentStep, setCurrentStep] = useState(0);
   const router = useRouter();
+  const [error, setError] = useState<string | null>(null);
   const prepareMutation = usePrepareMonthlyBudget();
+  const saveBalances = useSaveMonthStartBalances();
+  const { data: accounts = [] } = useAccounts();
+  const { suggested, saved } = useMonthStart(month);
 
   const handleNext = (): void => {
     if (currentStep < STEPS.length - 1) {
@@ -47,8 +57,25 @@ export function BudgetView({
   };
 
   const handleFinish = async (): Promise<void> => {
-    await prepareMutation.mutateAsync(month);
-    router.push('/');
+    setError(null);
+    try {
+      await prepareMutation.mutateAsync(month);
+      const balances = startBalancesToSave({
+        month,
+        currentMonth: currentMonthKey(),
+        accounts,
+        suggested,
+        saved,
+      });
+      if (balances.length > 0) {
+        await saveBalances.mutateAsync({ month, input: { balances } });
+      }
+      router.push(`/?month=${month}`);
+    } catch (e) {
+      setError(
+        e instanceof Error ? e.message : 'La préparation du mois a échoué.'
+      );
+    }
   };
 
   const renderStep = (): JSX.Element | null => {
@@ -113,12 +140,19 @@ export function BudgetView({
             onClick={() => {
               void handleFinish();
             }}
-            disabled={prepareMutation.isPending}
+            disabled={prepareMutation.isPending || saveBalances.isPending}
           >
-            {prepareMutation.isPending ? 'Terminaison...' : 'Terminer'}
+            {prepareMutation.isPending || saveBalances.isPending
+              ? 'Terminaison...'
+              : 'Terminer'}
           </Button>
         )}
       </div>
+      {error && (
+        <div className="mt-3">
+          <FormError message={error} />
+        </div>
+      )}
     </div>
   );
 }

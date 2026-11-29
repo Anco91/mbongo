@@ -16,6 +16,7 @@
 
 import { useMemo } from 'react';
 import { useCharges } from '@/hooks/use-charges';
+import { useAccounts } from '@/hooks/use-accounts';
 import { useIncomes } from '@/hooks/use-incomes';
 import { useMonthlyBudget } from '@/hooks/use-monthly-budget';
 import { useMonthPayments } from '@/hooks/use-schedule';
@@ -23,12 +24,10 @@ import { useMonthTransactions } from '@/hooks/use-transactions';
 import { useDisplayCurrency } from '@/components/providers/display-currency-provider';
 import { counterValue } from '@mbongo/shared';
 import {
-  computeMonthExpectedIncome,
-  computeMonthlyBudget,
+  computeMonthPlan,
   type ConfirmedIncomeEntry,
   type CurrencyConverter,
 } from '@mbongo/shared';
-import { monthKeyToDate } from '@/lib/month-navigation';
 import { StepLayout } from './step-layout';
 import { JSX } from 'react';
 
@@ -37,6 +36,7 @@ interface RecapStepProps {
 }
 
 export function RecapStep({ month }: RecapStepProps): JSX.Element {
+  const { data: accounts = [] } = useAccounts();
   const { data: charges = [] } = useCharges();
   const { data: incomes = [] } = useIncomes({ active: 'true' });
   const { data: payments = [] } = useMonthPayments(month);
@@ -66,22 +66,24 @@ export function RecapStep({ month }: RecapStepProps): JSX.Element {
     [transactions]
   );
 
-  const { total: totalIncome } = computeMonthExpectedIncome(
+  // Same computation as the dashboard: the recap never drifts from it.
+  const plan = computeMonthPlan({
+    monthKey: month,
+    accounts,
+    charges,
+    payments,
     incomes,
-    confirmedEntries,
-    month,
-    convert
-  );
-
-  // Charges: the month's due dates through the shared anti-double-counting
-  // computation (provisioned charges count via their monthly provision).
+    confirmedIncome: confirmedEntries,
+    previousEndBalances: null,
+    convert,
+  });
   const {
-    total: totalCharges,
+    incomeTotal: totalIncome,
+    chargesTotal: totalCharges,
     paymentsTotal,
     provisionsTotal,
-  } = computeMonthlyBudget(charges, payments, monthKeyToDate(month), convert);
-
-  const remaining = totalIncome - totalCharges;
+    remaining,
+  } = plan;
 
   return (
     <StepLayout description="Récapitulatif de votre budget pour ce mois.">

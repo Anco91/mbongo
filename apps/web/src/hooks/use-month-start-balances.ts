@@ -41,9 +41,9 @@ export function useSaveMonthStartBalances(): UseMutationResult<
   return useMutation({
     mutationFn: ({ month, input }) =>
       monthStartBalancesRepository.save(month, input),
-    onSuccess: (_, { month }) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({
-        queryKey: monthStartBalanceQueries.byMonth(month).queryKey,
+        queryKey: monthStartBalanceQueries.all(),
       });
     },
   });

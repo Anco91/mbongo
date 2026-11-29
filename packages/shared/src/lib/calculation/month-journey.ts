@@ -44,6 +44,10 @@ export interface MonthPlan {
   expectedPayments: Payment[];
   /** Budget total: payments (cancelled/failed excluded) + provisions. */
   chargesTotal: number;
+  /** Payments part of `chargesTotal` (`expectedPayments`, provisioned charges excluded). */
+  paymentsTotal: number;
+  /** Provisions part of `chargesTotal`; `paymentsTotal + provisionsTotal = chargesTotal`. */
+  provisionsTotal: number;
   incomeTotal: number;
   /** `incomeTotal - chargesTotal`: « Reste à vivre (budget) ». */
   remaining: number;
@@ -116,12 +120,13 @@ export function suggestMonthStart(
 export function computeMonthPlan(input: MonthPlanInput): MonthPlan {
   const { monthKey, charges, payments, convert } = input;
   const expectedPayments = expectedMonthPayments(charges, payments, monthKey);
-  const chargesTotal = computeMonthlyBudget(
+  const budget = computeMonthlyBudget(
     charges,
     expectedPayments,
     firstDayOfMonth(monthKey),
     convert
-  ).total;
+  );
+  const chargesTotal = budget.total;
   const incomeTotal = computeMonthExpectedIncome(
     input.incomes,
     input.confirmedIncome,
@@ -140,6 +145,8 @@ export function computeMonthPlan(input: MonthPlanInput): MonthPlan {
     monthKey,
     expectedPayments,
     chargesTotal,
+    paymentsTotal: budget.paymentsTotal,
+    provisionsTotal: budget.provisionsTotal,
     incomeTotal,
     remaining: round2(incomeTotal - chargesTotal),
     startBalances,

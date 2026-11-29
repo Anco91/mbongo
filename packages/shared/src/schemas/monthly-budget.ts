@@ -23,10 +23,8 @@ export const monthlyBudgetSchema = z.object({
   updatedAt: isoDate,
 });
 
-/** Corps de `PUT /api/monthly-budgets/{month}` (idempotent). */
-export const prepareMonthlyBudgetSchema = z.object({
-  preparedAt: isoDate.optional(),
-});
+/** Corps de `PUT /api/monthly-budgets/{month}` (idempotent): vide, la date est posée par le serveur. */
+export const prepareMonthlyBudgetSchema = z.object({});
 
 export type MonthKey = z.infer<typeof monthKeySchema>;
 export type MonthlyBudget = z.infer<typeof monthlyBudgetSchema>;
