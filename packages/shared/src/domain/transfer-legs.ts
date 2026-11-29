@@ -156,3 +156,39 @@ export function checkTransferLegs(
     ]),
   ];
 }
+
+// ============================================================================
+// Hand-made transactions vs transfer legs
+// ============================================================================
+
+/** Transaction fields the public API may not use to forge or break a leg. */
+export interface TransactionLinkFields {
+  accountId?: string;
+  amount?: number;
+  transferId?: string | null;
+  transferRole?: 'SOURCE' | 'TARGET' | null;
+}
+
+/** Stored transaction as seen by {@link checkTransactionLinkEdit}. */
+export interface TransactionLinkRef {
+  accountId: string;
+  amount: number;
+  transferId: string | null;
+  transferRole: 'SOURCE' | 'TARGET' | null;
+}
+
+/**
+ * Refusal reason (or null) for a create (`existing` null) or an edit of a
+ * transaction through the public API: no hand-made `transferId` /
+ * `transferRole` (only TransferService writes them), and a transfer leg keeps
+ * its account and amount. Values equal to the stored ones are not changes.
+ * Stub: the Executor replaces the body.
+ */
+export function checkTransactionLinkEdit(
+  existing: TransactionLinkRef | null,
+  input: TransactionLinkFields
+): string | null {
+  void existing;
+  void input;
+  throw new Error('not implemented');
+}

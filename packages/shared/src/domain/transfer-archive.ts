@@ -26,3 +26,15 @@ export function filterVisibleTransfers(
     ? [...transfers]
     : transfers.filter((transfer) => !isTransferClosed(transfer));
 }
+
+/**
+ * Refusal reason when a transfer cannot be closed yet, else null.
+ * Only a received (`COMPLETED`) transfer is closed; a closed one stays closed.
+ * Stub: the Executor replaces the body.
+ */
+export function checkTransferClose(
+  transfer: Pick<Transfer, 'status'>
+): string | null {
+  void transfer;
+  throw new Error('not implemented');
+}

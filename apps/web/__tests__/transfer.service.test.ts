@@ -97,7 +97,7 @@ describe('TransferService.close', () => {
     jest.clearAllMocks();
   });
 
-  it.each(['ESTIMATED', 'COMPLETED'])(
+  it.each(['COMPLETED'])(
     'closes a %s transfer without touching transactions',
     async (status) => {
       mockedFindUnique.mockResolvedValue(row(status));

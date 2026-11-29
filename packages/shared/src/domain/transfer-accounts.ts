@@ -54,3 +54,14 @@ export function settleSameCurrencyTransfer(
     fees: 0,
   };
 }
+
+/**
+ * Refusal reason when the receiving account of a phase 2 cannot take the
+ * credit (closed), else null. Stub: the Executor replaces the body.
+ */
+export function checkTransferReception(
+  target: Pick<TransferAccountRef, 'status'>
+): string | null {
+  void target;
+  throw new Error('not implemented');
+}
