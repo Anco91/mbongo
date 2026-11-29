@@ -7,6 +7,10 @@ import {
   AccountQuery,
   CreateAccountInput,
   UpdateAccountInput,
+  checkAccountClose,
+  checkAccountEdit,
+  checkAccountRemoval,
+  type AccountData,
 } from '@mbongo/shared';
 import { Prisma } from '@prisma/client';
 import { parseISO } from 'date-fns';
@@ -22,6 +26,17 @@ const accountWhereTranslator = createWhereTranslator<Prisma.AccountWhereInput>({
   billingDay: { ops: ['eq', 'gte', 'lte'] },
   linkedAccountId: { ops: ['eq', 'in'] },
 });
+
+const DATA_COUNT = {
+  transactions: true,
+  snapshots: true,
+  charges: true,
+  incomes: true,
+  monthStartBalances: true,
+  outgoingTransfers: true,
+  incomingTransfers: true,
+  settlementCards: true,
+} as const;
 
 export class AccountService {
   async findMany(query: AccountQuery): Promise<Account[]> {
@@ -80,8 +95,22 @@ export class AccountService {
   }
 
   async update(id: string, input: UpdateAccountInput): Promise<Account> {
-    const existing = await prisma.account.findUnique({ where: { id } });
+    const existing = await prisma.account.findUnique({
+      where: { id },
+      include: { _count: { select: DATA_COUNT } },
+    });
     if (!existing) throw new NotFoundError('Account', id);
+    const refusal = checkAccountEdit(
+      {
+        id,
+        currency: existing.currency,
+        accountType: existing.accountType,
+        status: existing.status,
+      },
+      input,
+      this.toAccountData(existing._count ?? {})
+    );
+    if (refusal) throw new HttpError(422, { message: refusal });
     // Même invariant à l'édition : type effectif et linkedAccountId effectifs.
     const effectiveType = input.accountType ?? existing.accountType;
     const effectiveLinked =
@@ -141,6 +170,40 @@ export class AccountService {
   async close(id: string): Promise<Account> {
     const existing = await prisma.account.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Account', id);
+    if (existing.status === 'CLOSED') return this.toAccount(existing);
+    const notEnded = [{ endDate: null }, { endDate: { gte: new Date() } }];
+    const [
+      pendingPayments,
+      activeCharges,
+      estimatedTransfers,
+      activeIncomes,
+      activeCards,
+    ] = await Promise.all([
+      prisma.payment.count({
+        where: { status: 'PENDING', charge: { accountId: id } },
+      }),
+      prisma.charge.count({ where: { accountId: id, OR: notEnded } }),
+      prisma.transfer.count({
+        where: {
+          status: 'ESTIMATED',
+          OR: [{ sourceAccountId: id }, { targetAccountId: id }],
+        },
+      }),
+      prisma.income.count({
+        where: { accountId: id, active: true, OR: notEnded },
+      }),
+      prisma.account.count({
+        where: { linkedAccountId: id, status: 'ACTIVE' },
+      }),
+    ]);
+    const refusal = checkAccountClose({
+      pendingPayments,
+      activeCharges,
+      estimatedTransfers,
+      activeIncomes,
+      activeCards,
+    });
+    if (refusal) throw new HttpError(409, { message: refusal });
     const row = await prisma.account.update({
       where: { id },
       data: { status: 'CLOSED', closedAt: new Date() },
@@ -151,23 +214,27 @@ export class AccountService {
   async remove(id: string): Promise<void> {
     const existing = await prisma.account.findUnique({
       where: { id },
-      include: {
-        transactions: { take: 1 },
-        snapshots: { take: 1 },
-        outgoingTransfers: { take: 1 },
-        charges: { take: 1 },
-      },
+      include: { _count: { select: DATA_COUNT } },
     });
     if (!existing) throw new NotFoundError('Account', id);
-    const hasData =
-      existing.transactions.length > 0 ||
-      existing.snapshots.length > 0 ||
-      existing.outgoingTransfers.length > 0 ||
-      existing.charges.length > 0;
-    if (hasData) {
-      throw new HttpError(409, 'Account has existing data — close it instead');
-    }
+    const refusal = checkAccountRemoval(
+      this.toAccountData(existing._count ?? {})
+    );
+    if (refusal) throw new HttpError(409, { message: refusal });
     await prisma.account.delete({ where: { id } });
+  }
+
+  private toAccountData(count: Partial<Record<string, number>>): AccountData {
+    return {
+      transactions: count.transactions ?? 0,
+      snapshots: count.snapshots ?? 0,
+      transfers:
+        (count.outgoingTransfers ?? 0) + (count.incomingTransfers ?? 0),
+      charges: count.charges ?? 0,
+      incomes: count.incomes ?? 0,
+      cards: count.settlementCards ?? 0,
+      monthStartBalances: count.monthStartBalances ?? 0,
+    };
   }
 
   private toPrisma(
@@ -188,9 +255,6 @@ export class AccountService {
       data.linkedAccountId = input.linkedAccountId;
     if (input.openingBalance !== undefined)
       data.openingBalance = input.openingBalance;
-    if (input.status !== undefined) data.status = input.status;
-    if (input.closedAt !== undefined)
-      data.closedAt = input.closedAt ? parseISO(input.closedAt) : null;
     return data;
   }
 

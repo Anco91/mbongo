@@ -19,6 +19,7 @@ import {
   Transaction,
   isIncomeDueForMonth,
   checkIncomeLink,
+  checkAccountUsable,
 } from '@mbongo/shared';
 import { parseISO, startOfMonth, endOfMonth } from 'date-fns';
 
@@ -130,6 +131,8 @@ export class IncomeService {
         message: `Unknown account: ${input.accountId}`,
       });
     }
+    const closedRefusal = checkAccountUsable(account);
+    if (closedRefusal) throw new HttpError(422, { message: closedRefusal });
 
     const row = await prisma.income.create({
       data: {
@@ -157,6 +160,22 @@ export class IncomeService {
   async update(id: string, input: UpdateIncomeInput): Promise<Income> {
     const existing = await prisma.income.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Income', id);
+
+    if (
+      input.accountId !== undefined &&
+      input.accountId !== existing.accountId
+    ) {
+      const account = await prisma.account.findUnique({
+        where: { id: input.accountId },
+      });
+      if (!account) {
+        throw new HttpError(422, {
+          message: `Unknown account: ${input.accountId}`,
+        });
+      }
+      const closedRefusal = checkAccountUsable(account);
+      if (closedRefusal) throw new HttpError(422, { message: closedRefusal });
+    }
 
     const row = await prisma.income.update({
       where: { id },

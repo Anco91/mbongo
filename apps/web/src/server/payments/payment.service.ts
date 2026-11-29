@@ -4,6 +4,7 @@ import { prisma } from '@/server/db';
 import {
   AUTO_DEBIT_NOTE,
   checkPaymentStatusChange,
+  checkAccountUsable,
   CreatePaymentInput,
   Payment,
   PaymentQuery,
@@ -181,7 +182,7 @@ export class PaymentService {
   /** Account that carries the payment's charge. */
   private async chargeAccount(
     chargeId: string
-  ): Promise<{ id: string; currency: Payment['currency'] }> {
+  ): Promise<{ id: string; currency: Payment['currency']; status: string }> {
     const charge = await prisma.charge.findUnique({
       where: { id: chargeId },
       include: { account: true },
@@ -190,6 +191,7 @@ export class PaymentService {
     return {
       id: charge.account.id,
       currency: charge.account.currency as Payment['currency'],
+      status: charge.account.status,
     };
   }
 
@@ -225,11 +227,10 @@ export class PaymentService {
     input: UpdatePaymentInput,
     data: Prisma.PaymentUncheckedUpdateManyInput
   ): Promise<Payment> {
-    const debit = this.planDebit(
-      existing,
-      input,
-      await this.chargeAccount(existing.chargeId)
-    );
+    const account = await this.chargeAccount(existing.chargeId);
+    const closedRefusal = checkAccountUsable(account);
+    if (closedRefusal) throw new HttpError(422, { message: closedRefusal });
+    const debit = this.planDebit(existing, input, account);
     const row = await prisma.$transaction(async (tx) => {
       const guard = await tx.payment.updateMany({
         where: {

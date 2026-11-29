@@ -2,6 +2,7 @@ import { prisma } from '@/server/db';
 import { NotFoundError, HttpError } from '@/server/common/http';
 import { createWhereTranslator } from '@/server/common/where-translator';
 import {
+  checkAccountUsable,
   Charge,
   ChargeQuery,
   CreateChargeInput,
@@ -53,6 +54,8 @@ export class ChargeService {
         message: `Unknown account: ${input.accountId}`,
       });
     }
+    const closedRefusal = checkAccountUsable(account);
+    if (closedRefusal) throw new HttpError(422, { message: closedRefusal });
     const subcategoryIssue = checkChargeSubcategory(
       input.category,
       input.subcategory ?? null
@@ -97,6 +100,22 @@ export class ChargeService {
   async update(id: string, input: UpdateChargeInput): Promise<Charge> {
     const existing = await prisma.charge.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Charge', id);
+
+    if (
+      input.accountId !== undefined &&
+      input.accountId !== existing.accountId
+    ) {
+      const account = await prisma.account.findUnique({
+        where: { id: input.accountId },
+      });
+      if (!account) {
+        throw new HttpError(422, {
+          message: `Unknown account: ${input.accountId}`,
+        });
+      }
+      const closedRefusal = checkAccountUsable(account);
+      if (closedRefusal) throw new HttpError(422, { message: closedRefusal });
+    }
 
     const subcategory = this.resolveSubcategory(existing, input);
     await this.assertOwner(

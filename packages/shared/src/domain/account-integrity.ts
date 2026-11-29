@@ -47,6 +47,10 @@ export interface AccountEditInput {
   closedAt?: string | null;
 }
 
+function listKinds(entries: Array<[number, string]>): string[] {
+  return entries.filter(([count]) => count > 0).map(([, label]) => label);
+}
+
 /**
  * Refusal when anything live still depends on the account, else null. The
  * message lists, in this order, only the non-zero kinds: `pending payments`,
@@ -54,8 +58,16 @@ export interface AccountEditInput {
  * `active cards`.
  */
 export function checkAccountClose(open: AccountOpenItems): string | null {
-  void open;
-  throw new Error('not implemented');
+  const kinds = listKinds([
+    [open.pendingPayments, 'pending payments'],
+    [open.activeCharges, 'active charges'],
+    [open.estimatedTransfers, 'estimated transfers'],
+    [open.activeIncomes, 'active income sources'],
+    [open.activeCards, 'active cards'],
+  ]);
+  return kinds.length > 0
+    ? `Account cannot be closed: it still has ${kinds.join(', ')}`
+    : null;
 }
 
 /**
@@ -65,8 +77,18 @@ export function checkAccountClose(open: AccountOpenItems): string | null {
  * `income sources`, `settlement cards`, `month start balances`.
  */
 export function checkAccountRemoval(data: AccountData): string | null {
-  void data;
-  throw new Error('not implemented');
+  const kinds = listKinds([
+    [data.transactions, 'transactions'],
+    [data.snapshots, 'snapshots'],
+    [data.transfers, 'transfers'],
+    [data.charges, 'charges'],
+    [data.incomes, 'income sources'],
+    [data.cards, 'settlement cards'],
+    [data.monthStartBalances, 'month start balances'],
+  ]);
+  return kinds.length > 0
+    ? `Account has existing data (${kinds.join(', ')}) — close it instead`
+    : null;
 }
 
 /**
@@ -85,14 +107,35 @@ export function checkAccountEdit(
   input: AccountEditInput,
   data: AccountData
 ): string | null {
-  void existing;
-  void input;
-  void data;
-  throw new Error('not implemented');
+  if (
+    input.linkedAccountId !== undefined &&
+    input.linkedAccountId === existing.id
+  ) {
+    return 'An account cannot be its own settlement account';
+  }
+  const statusChanged =
+    input.status !== undefined && input.status !== existing.status;
+  if (statusChanged || typeof input.closedAt === 'string') {
+    return 'Use the close endpoint to change the account status';
+  }
+  const frozenChanged =
+    (input.currency !== undefined && input.currency !== existing.currency) ||
+    (input.accountType !== undefined &&
+      input.accountType !== existing.accountType);
+  const hasHistory =
+    data.transactions +
+      data.snapshots +
+      data.transfers +
+      data.charges +
+      data.incomes >
+    0;
+  if (frozenChanged && hasHistory) {
+    return 'Currency and type cannot change once the account has history';
+  }
+  return null;
 }
 
 /** `'Account is closed'` for a closed account, else null. */
 export function checkAccountUsable(account: { status: string }): string | null {
-  void account;
-  throw new Error('not implemented');
+  return account.status === 'CLOSED' ? 'Account is closed' : null;
 }

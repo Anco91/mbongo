@@ -114,6 +114,7 @@ incomes, transfers, monthly budgets, alerts). Mobile-first PWA.
 | `packages/shared/src/domain/charge-removal.ts` → `checkChargeRemoval` | domain | Refusal message when a charge has a PAID or linked payment (set an end date instead), else null. `ChargeService.remove` answers 409 |
 | `packages/shared/src/domain/payment-debit.ts` → `checkPaymentStatusChange` | domain | Refusal when a payment linked to a real transaction leaves PAID (unlink first), else null. `PaymentService.update` answers 422 |
 | `packages/shared/src/domain/schedule.ts` → `dedupeGeneratedPayments` | domain | Drops generated payments whose period (month for monthly/INSTALLMENT, else day) already holds a kept payment; used by `ChargeService.update` after `deleteMany` |
+| `packages/shared/src/domain/account-integrity.ts` → `checkAccountClose`, `checkAccountRemoval`, `checkAccountEdit`, `checkAccountUsable` | domain | Account integrity: close refused while pending payments, active charges/incomes, estimated transfers or active cards remain; delete refused when any record points at it; edit freezes currency/type under history, no self-settlement, status only via close; closed account takes no new charge, transaction, income or auto debit. Replayed by `AccountService` (409/422) and charge, transaction, income, payment services (422) |
 | `apps/web/src/components/charts/` | ui | Sankey, donut, fullscreen chart |
 | `apps/web/src/components/providers/` | ui | QueryProvider, DisplayCurrencyProvider, service worker register |
 
