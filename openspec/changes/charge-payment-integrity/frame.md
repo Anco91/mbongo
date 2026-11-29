@@ -1,9 +1,9 @@
 ---
 id: charge-payment-integrity
-status: ready
+status: done
 branch: claude/confident-fermat-hqldrx
 tier: medium
-locked_at: 1b9c0da
+locked_at: 59f864e
 locked_tests:
   - apps/web/__tests__/charge-integrity.test.ts
   - apps/web/__tests__/charge-integrity.service.test.ts
@@ -34,6 +34,7 @@ None (stubs exist, the Executor replaces their bodies).
 | `packages/shared/src/domain/schedule.ts` | implement `dedupeGeneratedPayments` (stub). Key `dueDate.slice(0, 7)` when `frequency === 'monthly'` or `type === 'INSTALLMENT'`, else `slice(0, 10)` |
 | `packages/shared/src/schemas/charge.ts` | `createChargeSchema.superRefine`: replace the four schedule `addIssue` blocks by `checkChargeSchedule(charge)` issues (same paths and messages); keep the owner and sub-category blocks |
 | `apps/web/src/server/charges/charge.service.ts` | `update`: when `touchesSchedule`, build the merged charge (existing + input, dates as ISO strings), run `checkChargeSchedule`, 422 with the first message; this replaces the inline due-day check. After `tx.payment.deleteMany`, read kept payments with `tx.payment.findMany({ where: { chargeId: id }, select: { dueDate: true } })` and pass `dedupeGeneratedPayments(generated, kept.map(...toISOString), { type, frequency })` to `createMany` (refactor `generateAndStorePayments` to accept the kept list). `remove`: `prisma.payment.findMany({ where: { chargeId: id }, include: { transaction: true } })`, `checkChargeRemoval(rows)` → `HttpError(409, { message })`; then one `prisma.$transaction`: `tx.transaction.deleteMany` of the `AUTO_DEBIT_NOTE` transactions of those payments, then `tx.charge.delete({ where: { id } })` |
+| `apps/web/__tests__/charge.service.test.ts`, `m2-charge.service.test.ts` | done by the Advisor: mocks of the new `payment.findMany` / `transaction.deleteMany` calls |
 | `apps/web/src/server/payments/payment.service.ts` | `update`: right after computing `hasAutoDebit`, `checkPaymentStatusChange({ transactionId: existing.transactionId, hasAutoDebit }, input)` → `HttpError(422, { message })` |
 | `apps/web/src/components/charges/charge-detail.tsx`, `apps/web/src/components/charges/charge-edit-form.tsx` | delete confirmation: « Supprimer « <label> » ? Impossible si des échéances sont payées : fixez alors une date de fin. » |
 | `ARCHITECTURE.md` | registry rows for the four functions (CTX-3) |
@@ -64,7 +65,7 @@ Advisor only (never the Executor): `specs/current/charge-management/spec.md`, `s
 - `apps/web/__tests__/charge-integrity.test.ts` — pure rules (dedupe, removal, schedule, status change).
 - `apps/web/__tests__/charge-integrity.service.test.ts` — service wiring: edit does not duplicate a PAID month, merged check 422, delete 409 / transactional delete, reconciled payment 422.
 
-Proof of failure: `cd apps/web && npx jest __tests__/charge-integrity` → 23 failing (stubs throw `not implemented`; services still use the old behaviour).
+Proof of failure: `cd apps/web && npx jest __tests__/charge-integrity` → 23 failing (at 1b9c0da) (stubs throw `not implemented`; services still use the old behaviour).
 
 ### Proposed by the Executor
 

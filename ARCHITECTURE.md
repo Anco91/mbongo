@@ -107,6 +107,10 @@ incomes, transfers, monthly budgets, alerts). Mobile-first PWA.
 | `packages/shared/src/domain/charge-owner.ts` → `chargeOwner`, `ownerChoiceToFields`, `fieldsToOwnerChoice` | domain | Owner member of a charge (`shared` → null, else `memberId`, else debited account's member); maps the « Propriétaire / débiteur » select ↔ `{ memberId, shared }`. Replayed by charge badge, member filter, scope, forms; server re-checks exclusivity (422) |
 | `apps/web/src/components/dashboard/member-scope-chips.tsx` → `MemberScopeChips` | ui | « Foyer / <membre> » chips (on `FilterChips`) plus per-account sub-chips (`?compte=`, no `SAVINGS`), fullscreen charts only; page cards stay Foyer |
 | `packages/shared/src/domain/schedule.ts` → `isChargeActiveInMonth` | domain | Charge counts in month `YYYY-MM` iff `startDate`..`endDate` month bounds contain it (string compare, no end = open). Used by `monthlyProvision(charges, month?, convert?)`, Sankey and donut provisions, `ProvisionsCard` |
+| `packages/shared/src/domain/charge-schedule.ts` → `checkChargeSchedule` | domain | Every broken schedule rule of a charge (frequency, end date, installments, due day, end not before start). Replayed by `createChargeSchema` and by `ChargeService.update` on the merged charge (422) |
+| `packages/shared/src/domain/charge-removal.ts` → `checkChargeRemoval` | domain | Refusal message when a charge has a PAID or linked payment (set an end date instead), else null. `ChargeService.remove` answers 409 |
+| `packages/shared/src/domain/payment-debit.ts` → `checkPaymentStatusChange` | domain | Refusal when a payment linked to a real transaction leaves PAID (unlink first), else null. `PaymentService.update` answers 422 |
+| `packages/shared/src/domain/schedule.ts` → `dedupeGeneratedPayments` | domain | Drops generated payments whose period (month for monthly/INSTALLMENT, else day) already holds a kept payment; used by `ChargeService.update` after `deleteMany` |
 | `apps/web/src/components/charts/` | ui | Sankey, donut, fullscreen chart |
 | `apps/web/src/components/providers/` | ui | QueryProvider, DisplayCurrencyProvider, service worker register |
 

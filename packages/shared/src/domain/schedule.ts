@@ -575,9 +575,18 @@ export { steps, round2 };
  * Order of the generated payments is kept; inputs are not mutated.
  */
 export function dedupeGeneratedPayments(
-  _generated: CreatePaymentInput[],
-  _kept: Array<{ dueDate: string }>,
-  _schedule: { type: Charge['type']; frequency: Charge['frequency'] }
+  generated: CreatePaymentInput[],
+  kept: Array<{ dueDate: string }>,
+  schedule: { type: Charge['type']; frequency: Charge['frequency'] }
 ): CreatePaymentInput[] {
-  throw new Error('not implemented');
+  const length =
+    schedule.frequency === 'monthly' || schedule.type === 'INSTALLMENT'
+      ? 7
+      : 10;
+  const taken = new Set(
+    kept.map((payment) => payment.dueDate.slice(0, length))
+  );
+  return generated.filter(
+    (payment) => !taken.has(payment.dueDate.slice(0, length))
+  );
 }

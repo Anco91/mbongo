@@ -92,8 +92,12 @@ export function paymentDebitAction(
  * status (see `paymentDebitAction`) and are never refused. Pure.
  */
 export function checkPaymentStatusChange(
-  _existing: { transactionId: string | null; hasAutoDebit: boolean },
-  _input: { status?: string }
+  existing: { transactionId: string | null; hasAutoDebit: boolean },
+  input: { status?: string }
 ): string | null {
-  throw new Error('not implemented');
+  const reconciled = existing.transactionId !== null && !existing.hasAutoDebit;
+  if (reconciled && input.status !== undefined && input.status !== 'PAID') {
+    return 'Payment is reconciled to a transaction: unlink it before changing its status';
+  }
+  return null;
 }

@@ -3,6 +3,7 @@ import { createWhereTranslator } from '@/server/common/where-translator';
 import { prisma } from '@/server/db';
 import {
   AUTO_DEBIT_NOTE,
+  checkPaymentStatusChange,
   CreatePaymentInput,
   Payment,
   PaymentQuery,
@@ -101,6 +102,11 @@ export class PaymentService {
     });
     if (!existing) throw new NotFoundError('Payment', id);
     const hasAutoDebit = existing.transaction?.note === AUTO_DEBIT_NOTE;
+    const statusIssue = checkPaymentStatusChange(
+      { transactionId: existing.transactionId, hasAutoDebit },
+      input
+    );
+    if (statusIssue) throw new HttpError(422, { message: statusIssue });
     const action = paymentDebitAction(
       { status: existing.status, hasAutoDebit },
       input

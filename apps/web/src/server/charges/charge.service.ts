@@ -6,6 +6,10 @@ import {
   ChargeQuery,
   CreateChargeInput,
   UpdateChargeInput,
+  AUTO_DEBIT_NOTE,
+  checkChargeRemoval,
+  checkChargeSchedule,
+  dedupeGeneratedPayments,
   generatePayments,
   checkChargeSubcategory,
   resolveChargeSubcategory,
@@ -108,16 +112,24 @@ export class ChargeService {
       return this.toCharge(row);
     }
 
-    // Design D4 : le jour de prélèvement n'existe que pour le mensuel.
+    // Règles du calendrier rejouées sur la charge fusionnée (existant + patch).
+    const merged = this.toCharge(existing);
+    const [issue] = checkChargeSchedule({
+      type: input.type ?? merged.type,
+      frequency:
+        input.frequency !== undefined ? input.frequency : merged.frequency,
+      startDate: input.startDate ?? merged.startDate,
+      endDate: input.endDate !== undefined ? input.endDate : merged.endDate,
+      installments:
+        input.installments !== undefined
+          ? input.installments
+          : merged.installments,
+      dueDay:
+        input.dueDay !== undefined ? input.dueDay : (merged.dueDay ?? null),
+    });
+    if (issue) throw new HttpError(422, { message: issue.message });
     const effectiveType = input.type ?? existing.type;
     const effectiveFrequency = input.frequency ?? existing.frequency;
-    const effectiveDueDay =
-      input.dueDay !== undefined ? input.dueDay : (existing.dueDay ?? null);
-    if (effectiveDueDay !== null && effectiveFrequency !== 'monthly') {
-      throw new HttpError(422, {
-        message: 'Due day is only allowed for monthly charges',
-      });
-    }
 
     // M2 (design D6) : édition du calendrier — les échéances futures
     // PENDING sans rapprochement sont remplacées ; les échéances payées ou
@@ -148,7 +160,16 @@ export class ChargeService {
         data: this.toPrisma(input, subcategory),
       });
       await tx.payment.deleteMany({ where: deleteWhere });
-      await this.generateAndStorePayments(tx, updated, from);
+      const kept = await tx.payment.findMany({
+        where: { chargeId: id },
+        select: { dueDate: true },
+      });
+      await this.generateAndStorePayments(
+        tx,
+        updated,
+        from,
+        kept.map((payment) => payment.dueDate.toISOString())
+      );
       return updated;
     });
     return this.toCharge(row);
@@ -179,9 +200,15 @@ export class ChargeService {
   private async generateAndStorePayments(
     tx: Prisma.TransactionClient,
     chargeRow: Prisma.ChargeGetPayload<object>,
-    from: Date
+    from: Date,
+    keptDueDates: string[] = []
   ): Promise<void> {
-    const payments = generatePayments(this.toCharge(chargeRow), from);
+    const charge = this.toCharge(chargeRow);
+    const payments = dedupeGeneratedPayments(
+      generatePayments(charge, from),
+      keptDueDates.map((dueDate) => ({ dueDate })),
+      { type: charge.type, frequency: charge.frequency }
+    );
     if (payments.length === 0) return;
     await tx.payment.createMany({
       data: payments.map((payment) => ({
@@ -194,7 +221,19 @@ export class ChargeService {
   async remove(id: string): Promise<void> {
     const existing = await prisma.charge.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Charge', id);
-    await prisma.charge.delete({ where: { id } });
+    const payments = await prisma.payment.findMany({
+      where: { chargeId: id },
+      include: { transaction: true },
+    });
+    const refusal = checkChargeRemoval(payments);
+    if (refusal) throw new HttpError(409, { message: refusal });
+    const autoDebitIds = payments
+      .filter((payment) => payment.transaction?.note === AUTO_DEBIT_NOTE)
+      .map((payment) => payment.transactionId as string);
+    await prisma.$transaction(async (tx) => {
+      await tx.transaction.deleteMany({ where: { id: { in: autoDebitIds } } });
+      await tx.charge.delete({ where: { id } });
+    });
   }
 
   /**

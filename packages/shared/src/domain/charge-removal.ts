@@ -16,7 +16,12 @@ export interface RemovablePayment {
  * null. The message tells the user to set an end date instead.
  */
 export function checkChargeRemoval(
-  _payments: RemovablePayment[]
+  payments: RemovablePayment[]
 ): string | null {
-  throw new Error('not implemented');
+  const hasHistory = payments.some(
+    (payment) => payment.status === 'PAID' || payment.transactionId !== null
+  );
+  return hasHistory
+    ? 'This charge has paid or reconciled payments and cannot be deleted: set an end date instead'
+    : null;
 }
