@@ -1,6 +1,6 @@
 ---
 id: account-integrity
-status: ready
+status: done
 branch: claude/change-c-transfer-integrity-77paqo
 tier: medium
 locked_at: 6773e75
