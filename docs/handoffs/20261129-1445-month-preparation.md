@@ -20,7 +20,7 @@ Sub-spec delivered and reviewed; PR 122 opened (SES-1).
 
 ## Decisions
 
-- Nit `_count ?? {}` in `account.service.ts` kept: `m2-linked-account.test.ts` mocks return no `_count`, removing it needs a locked-test change (human gate).
+- Nit `_count ?? {}` fixed afterwards: `_count: {}` added to the `accountRow` mock (authorised by the human), `?? {}` removed.
 
 ## Files touched
 
@@ -32,7 +32,7 @@ Not rerun in this session (docs-only commit on top of the delivered code). Execu
 
 ## Blockers / risks
 
-- `openspec validate` never run (CLI not installable here).
+- `openspec validate month-preparation --strict` run on a copy of the archived change: valid.
 
 ## Next action
 

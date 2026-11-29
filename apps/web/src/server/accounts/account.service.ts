@@ -108,7 +108,7 @@ export class AccountService {
         status: existing.status,
       },
       input,
-      this.toAccountData(existing._count ?? {})
+      this.toAccountData(existing._count)
     );
     if (refusal) throw new HttpError(422, { message: refusal });
     // Même invariant à l'édition : type effectif et linkedAccountId effectifs.
@@ -217,9 +217,7 @@ export class AccountService {
       include: { _count: { select: DATA_COUNT } },
     });
     if (!existing) throw new NotFoundError('Account', id);
-    const refusal = checkAccountRemoval(
-      this.toAccountData(existing._count ?? {})
-    );
+    const refusal = checkAccountRemoval(this.toAccountData(existing._count));
     if (refusal) throw new HttpError(409, { message: refusal });
     await prisma.account.delete({ where: { id } });
   }
