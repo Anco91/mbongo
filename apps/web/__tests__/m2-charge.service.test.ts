@@ -20,7 +20,12 @@ jest.mock('@/server/db', () => ({
       update: jest.fn(),
       delete: jest.fn(),
     },
-    payment: { createMany: jest.fn(), deleteMany: jest.fn() },
+    payment: {
+      createMany: jest.fn(),
+      deleteMany: jest.fn(),
+      findMany: jest.fn(),
+    },
+    transaction: { deleteMany: jest.fn() },
   },
 }));
 
@@ -72,6 +77,7 @@ describe('ChargeService.create — transactional all-or-nothing (M2 D5)', () => 
     mockedTransaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma)
     );
+    (prisma.payment.findMany as jest.Mock).mockResolvedValue([]);
   });
 
   it('creates the charge and its payments inside a single transaction', async () => {
@@ -127,6 +133,7 @@ describe('ChargeService.update — edit rule (M2 D6)', () => {
     mockedTransaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma)
     );
+    (prisma.payment.findMany as jest.Mock).mockResolvedValue([]);
   });
 
   it('replaces future unlinked PENDING payments on a calendar edit', async () => {

@@ -65,8 +65,8 @@ beforeEach(() => {
   db.$transaction.mockImplementation(async (fn: (t: typeof tx) => unknown) =>
     fn(tx)
   );
-  tx.charge.update.mockImplementation(async ({ data }: { data: object }) =>
-    chargeRow(data)
+  tx.charge.update.mockImplementation(
+    async ({ data }: { data: Record<string, unknown> }) => chargeRow(data)
   );
 });
 
@@ -113,7 +113,9 @@ describe('ChargeService.remove (C4)', () => {
         transaction: { id: 't1', note: null },
       },
     ]);
-    const error = await new ChargeService().remove('c1').catch((e) => e);
+    const error: unknown = await new ChargeService()
+      .remove('c1')
+      .catch((e: unknown) => e);
     expect(error).toBeInstanceOf(HttpError);
     expect((error as HttpError).status).toBe(409);
     expect(tx.charge.delete).not.toHaveBeenCalled();
