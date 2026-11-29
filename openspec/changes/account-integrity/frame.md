@@ -3,7 +3,7 @@ id: account-integrity
 status: ready
 branch: claude/change-c-transfer-integrity-77paqo
 tier: medium
-locked_at: 16c87e4
+locked_at: 6773e75
 locked_tests:
   - apps/web/__tests__/account-integrity.test.ts
   - apps/web/__tests__/account-integrity.service.test.ts
