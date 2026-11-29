@@ -62,7 +62,7 @@ Advisor only (never the Executor): `specs/current/account-management/spec.md` (S
 - `apps/web/__tests__/account-integrity.test.ts` — pure rules (close, usable, edit, removal).
 - `apps/web/__tests__/account-integrity.service.test.ts` — service wiring: close 409 per blocker and idempotent close, update 422 (history, self-settlement, status) and no `status`/`closedAt` write, remove 409 per record kind, closed account 422 on charge / transaction / income / payment tick.
 
-Proof of failure: `cd apps/web && npx jest __tests__/account-integrity` → red (stubs throw `not implemented`; services still use the old behaviour).
+Proof of failure: `cd apps/web && npx jest __tests__/account-integrity` → 57 failing, 1 passing (stubs throw `not implemented`; services still use the old behaviour).
 
 ### Proposed by the Executor
 
