@@ -1,0 +1,14 @@
+## Decisions (PM kickoff, AUTO-1)
+
+- B1: `MonthPlan` gains `paymentsTotal` and `provisionsTotal` (from the `computeMonthlyBudget` call it already makes), `paymentsTotal + provisionsTotal = chargesTotal`. `RecapStep` calls `computeMonthPlan` and shows its numbers; it keeps no own total. Income, charges, remaining all come from the plan.
+- B2: not a bug. A charge is generated from its `startDate`, so rebuilding a past month from the schedule is the intended reconstruction; the only guarantee is that nothing appears outside the life of a charge. Pinned by characterization tests in `month-plan-totals.test.ts` (green today). No code change.
+- B3 finish: `handleFinish` runs `prepare`, then saves `startBalancesToSave(...)` when non-empty, then `router.push('/?month=<month>')`; a failure shows `FormError` text under the buttons and stays on the page. A future month records no start balance: its suggestion keeps following the real flows until the month starts (recording it early would freeze a stale carry-over). The saved rows are exactly the suggestion shown in the accounts step, saved ones untouched.
+- B3 month in the URL: the dashboard reads `?month=` with nuqs (`useQueryState`, default current month, an invalid key falls back to current). URL state lives in the URL (FE rule); `?membre=` and `?compte=` stay as they are.
+- M+1 entry: `isPreparationEntryMonth(selected, current)` gates the card (current and next month). The current-month card, prepared or not, adds a « Préparer <mois suivant> » link to `/budget/<next>`. The audit default (« dès que le mois affiché est futur ou courant non préparé ») is narrowed to current + next: the wizard stays a short-horizon tool.
+- B4: window = 12 months before / after today (`checkPreparableMonth`, bounds allowed). The service applies it (server re-checks, 422) with `now` injected (`prepare(month, now = new Date())`); `currentMonth` = `format(now, 'yyyy-MM')`. Body: the client always sends `{}`; the controller drops `.catch(() => ({}))` and answers 400 for malformed JSON or a non-object body. `preparedAt` leaves `prepareMonthlyBudgetSchema` (the server stamps it); the schema stays an object that ignores unknown keys.
+- B6: remove the three dead `['dashboard']` lines (`use-monthly-budget.ts`, `use-incomes.ts` ×2): the dashboard reads accounts, transactions, payments, incomes and month start balances, each invalidated by its own hooks. `usePrepareMonthlyBudget` invalidates `monthlyBudgetQueries.all()`; `useSaveMonthStartBalances` invalidates `monthStartBalanceQueries.all()` (the suggestion of the next month reads this month's rows).
+- No migration, no schema change.
+
+## Reuse
+
+`computeMonthPlan`, `suggestMonthStart`, `useMonthStart` (suggested + saved), `saveMonthStartBalancesSchema`, `monthKeySchema`, `HttpError`, `shiftMonthKey`, `monthLongLabel`, `FormError`.
