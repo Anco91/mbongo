@@ -7,6 +7,7 @@ import {
   TransactionQuery,
   CreateTransactionInput,
   UpdateTransactionInput,
+  checkTransactionLinkEdit,
 } from '@mbongo/shared';
 import { Prisma } from '@prisma/client';
 import { parseISO } from 'date-fns';
@@ -33,6 +34,8 @@ export class TransactionService {
   }
 
   async create(input: CreateTransactionInput): Promise<Transaction> {
+    const linkRefusal = checkTransactionLinkEdit(null, input);
+    if (linkRefusal) throw new HttpError(422, linkRefusal);
     const row = await prisma.transaction.create({
       data: {
         accountId: input.accountId,
@@ -53,6 +56,16 @@ export class TransactionService {
   ): Promise<Transaction> {
     const existing = await prisma.transaction.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Transaction', id);
+    const linkRefusal = checkTransactionLinkEdit(
+      {
+        accountId: existing.accountId,
+        amount: existing.amount,
+        transferId: existing.transferId,
+        transferRole: existing.transferRole as 'SOURCE' | 'TARGET' | null,
+      },
+      input
+    );
+    if (linkRefusal) throw new HttpError(422, linkRefusal);
 
     // D3: Guard on confirmed transactions (budgetMonth is set).
     // Confirmed transactions have invariants that must not be violated.

@@ -12,6 +12,8 @@ import {
   transferFees,
   checkTransferAccounts,
   checkExternalTransferSource,
+  checkTransferClose,
+  checkTransferReception,
   isExternalTransfer,
   isSameCurrencyTransfer,
   settleSameCurrencyTransfer,
@@ -159,13 +161,23 @@ export class TransferService {
       throw new HttpError(409, 'Transfer is already completed');
     }
 
+    const targetAccountId = existing.targetAccountId as string;
+    const target = await prisma.account.findUnique({
+      where: { id: targetAccountId },
+    });
+    if (!target) throw new NotFoundError('Account', targetAccountId);
+    const receptionRefusal = checkTransferReception(
+      target as TransferAccountRef
+    );
+    if (receptionRefusal) throw new HttpError(422, receptionRefusal);
+
     const estimated = counterValue(existing.amountSent, existing.rateEstimated);
     const rateEff = effectiveRate(input.amountReceived, existing.amountSent);
     const fees = transferFees(estimated, input.amountReceived);
 
     const transfer = await prisma.$transaction(async (tx) => {
-      const updated = await tx.transfer.update({
-        where: { id },
+      const claimed = await tx.transfer.updateMany({
+        where: { id, status: 'ESTIMATED' },
         data: {
           status: 'COMPLETED',
           amountReceived: input.amountReceived,
@@ -174,9 +186,13 @@ export class TransferService {
           fees,
         },
       });
+      if (claimed.count === 0) {
+        throw new HttpError(409, 'Transfer is already completed');
+      }
+      const updated = await tx.transfer.findUniqueOrThrow({ where: { id } });
       await tx.transaction.create({
         data: {
-          accountId: existing.targetAccountId as string,
+          accountId: targetAccountId,
           date: parseISO(input.receivedAt),
           amount: input.amountReceived,
           transferId: id,
@@ -194,6 +210,8 @@ export class TransferService {
     const existing = await prisma.transfer.findUnique({ where: { id } });
     if (!existing) throw new NotFoundError('Transfer', id);
     if (existing.status === 'CLOSED') return this.toTransfer(existing);
+    const refusal = checkTransferClose(existing as Pick<Transfer, 'status'>);
+    if (refusal) throw new HttpError(409, refusal);
     const closed = await prisma.transfer.update({
       where: { id },
       data: { status: 'CLOSED' },

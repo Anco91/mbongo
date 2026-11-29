@@ -156,3 +156,60 @@ export function checkTransferLegs(
     ]),
   ];
 }
+
+// ============================================================================
+// Hand-made transactions vs transfer legs
+// ============================================================================
+
+/** Transaction fields the public API may not use to forge or break a leg. */
+export interface TransactionLinkFields {
+  accountId?: string;
+  amount?: number;
+  transferId?: string | null;
+  transferRole?: 'SOURCE' | 'TARGET' | null;
+}
+
+/** Stored transaction as seen by {@link checkTransactionLinkEdit}. */
+export interface TransactionLinkRef {
+  accountId: string;
+  amount: number;
+  transferId: string | null;
+  transferRole: 'SOURCE' | 'TARGET' | null;
+}
+
+/**
+ * Refusal reason (or null) for a create (`existing` null) or an edit of a
+ * transaction through the public API: no hand-made `transferId` /
+ * `transferRole` (only TransferService writes them), and a transfer leg keeps
+ * its account and amount. Values equal to the stored ones are not changes.
+ */
+export function checkTransactionLinkEdit(
+  existing: TransactionLinkRef | null,
+  input: TransactionLinkFields
+): string | null {
+  const handMade = 'A transaction cannot be linked to a transfer by hand';
+  if (existing === null) {
+    return (input.transferId ?? null) !== null ||
+      (input.transferRole ?? null) !== null
+      ? handMade
+      : null;
+  }
+  if (
+    (input.transferId !== undefined &&
+      input.transferId !== existing.transferId) ||
+    (input.transferRole !== undefined &&
+      input.transferRole !== existing.transferRole)
+  ) {
+    return handMade;
+  }
+  if (existing.transferId !== null) {
+    const accountChanged =
+      input.accountId !== undefined && input.accountId !== existing.accountId;
+    const amountChanged =
+      input.amount !== undefined && isAmountOff(input.amount, existing.amount);
+    if (accountChanged || amountChanged) {
+      return 'A transfer leg keeps its account and amount';
+    }
+  }
+  return null;
+}
