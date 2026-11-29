@@ -84,3 +84,20 @@ export function paymentDebitAction(
     input.paidAt !== undefined;
   return changed ? 'update' : 'none';
 }
+
+/**
+ * Refusal message when a status change would leave a payment in a state its
+ * link forbids, else null. A payment reconciled to a real transaction cannot
+ * leave PAID while linked: it must be unlinked first. Auto debits follow the
+ * status (see `paymentDebitAction`) and are never refused. Pure.
+ */
+export function checkPaymentStatusChange(
+  existing: { transactionId: string | null; hasAutoDebit: boolean },
+  input: { status?: string }
+): string | null {
+  const reconciled = existing.transactionId !== null && !existing.hasAutoDebit;
+  if (reconciled && input.status !== undefined && input.status !== 'PAID') {
+    return 'Payment is reconciled to a transaction: unlink it before changing its status';
+  }
+  return null;
+}

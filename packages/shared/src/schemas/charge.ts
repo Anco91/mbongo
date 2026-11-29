@@ -12,6 +12,7 @@ import { isValid, parseISO } from 'date-fns';
 import { filterSchema } from './filter';
 import { currencySchema } from './currency';
 import { checkChargeSubcategory } from '../domain/charge-category';
+import { checkChargeSchedule } from '../domain/charge-schedule';
 
 // ============================================================================
 // Types de base
@@ -92,35 +93,11 @@ export const chargeSchema = z.object({
 export const createChargeSchema = chargeSchema
   .omit({ id: true, createdAt: true, updatedAt: true })
   .superRefine((charge, context) => {
-    if (
-      (charge.type === 'FIXED_RECURRING' || charge.type === 'TEMPORARY') &&
-      !charge.frequency
-    ) {
+    for (const issue of checkChargeSchedule(charge)) {
       context.addIssue({
         code: 'custom',
-        path: ['frequency'],
-        message: 'Frequency is required for recurring charges',
-      });
-    }
-    if (charge.type === 'TEMPORARY' && !charge.endDate) {
-      context.addIssue({
-        code: 'custom',
-        path: ['endDate'],
-        message: 'End date is required for temporary charges',
-      });
-    }
-    if (charge.type === 'INSTALLMENT' && !charge.installments) {
-      context.addIssue({
-        code: 'custom',
-        path: ['installments'],
-        message: 'Installment count is required',
-      });
-    }
-    if (charge.dueDay !== null && charge.frequency !== 'monthly') {
-      context.addIssue({
-        code: 'custom',
-        path: ['dueDay'],
-        message: 'Due day is only allowed for monthly charges',
+        path: [issue.path],
+        message: issue.message,
       });
     }
     if (charge.shared && charge.memberId) {

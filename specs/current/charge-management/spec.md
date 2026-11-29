@@ -68,7 +68,7 @@ La création d'une charge SHALL être transactionnelle : la charge et ses éché
 
 ### Requirement: Édition du calendrier d'une charge
 
-La modification d'une charge touchant son calendrier (montant, fréquence, dates, jour de prélèvement, nombre d'échéances) SHALL remplacer les futures échéances au statut `PENDING` non rapprochées par le nouveau calendrier, dans une même transaction. Les échéances au statut `PAID` ou rapprochées SHALL rester strictement inchangées (l'historique des paiements est préservé). Une édition ne touchant pas le calendrier SHALL laisser toutes les échéances en l'état. Les charges existantes sans jour de prélèvement SHALL être conservées en l'état, sans migration de données.
+La modification d'une charge touchant son calendrier (montant, fréquence, dates, jour de prélèvement, nombre d'échéances) SHALL remplacer les futures échéances au statut `PENDING` non rapprochées par le nouveau calendrier, dans une même transaction. Les échéances au statut `PAID` ou rapprochées SHALL rester strictement inchangées (l'historique des paiements est préservé). La régénération SHALL NE PAS recréer une période déjà couverte par une échéance `PAID` ou rapprochée (un mois pour les charges mensuelles et les versements, un jour pour les autres fréquences). La charge fusionnée avec la modification SHALL respecter les règles de calendrier (fréquence des récurrentes, date de fin de `TEMPORARY`, nombre de versements d'`INSTALLMENT`, jour de prélèvement mensuel seulement, date de fin non antérieure à la date de début), sinon 422. Une édition ne touchant pas le calendrier SHALL laisser toutes les échéances en l'état. Les charges existantes sans jour de prélèvement SHALL être conservées en l'état, sans migration de données.
 
 #### Scenario: Révision du montant d'une charge fixe
 
@@ -88,7 +88,7 @@ La modification d'une charge touchant son calendrier (montant, fréquence, dates
 
 ### Requirement: Lister et supprimer des charges
 
-L'API SHALL exposer `GET /api/charges` (filtres typés) et `DELETE /api/charges/{id}`. La suppression SHALL retirer la charge et ses échéances à venir ; l'utilisateur SHALL confirmer avant toute suppression.
+L'API SHALL exposer `GET /api/charges` (filtres typés) et `DELETE /api/charges/{id}`. `DELETE` SHALL répondre 409 quand une échéance de la charge est `PAID` ou liée à une transaction : l'historique n'est jamais effacé, l'arrêt se fait par une date de fin. Sinon la suppression SHALL retirer la charge, ses échéances et leurs débits automatiques en une transaction ; l'utilisateur SHALL confirmer avant toute suppression, sans promesse de conserver l'historique.
 
 #### Scenario: Suppression confirmée
 
@@ -203,3 +203,12 @@ Une charge SHALL pouvoir porter un propriétaire / débiteur : un membre du foye
 
 - **GIVEN** une charge créée avant ce changement
 - **THEN** son propriétaire est celui de son compte, comme avant
+
+#### Scenario: Charge avec échéance payée
+- **WHEN** `DELETE /api/charges/{id}` est appelé pour une charge ayant une échéance `PAID`
+- **THEN** la réponse est 409 et la charge et ses échéances restent
+
+#### Scenario: Montant modifié après paiement du mois
+- **GIVEN** une charge mensuelle dont l'échéance du mois courant est `PAID`
+- **WHEN** son montant est modifié
+- **THEN** aucune nouvelle échéance n'est créée pour le mois courant

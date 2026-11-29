@@ -250,7 +250,7 @@ export function ChargeEditForm({
         destructive={
           <DeleteButton
             label="Supprimer la charge"
-            message={`Supprimer « ${charge.label} » ? Les récurrences seront arrêtées et l'historique des paiements conservé.`}
+            message={`Supprimer « ${charge.label} » ? Impossible si des échéances sont payées : fixez alors une date de fin.`}
             onConfirmed={async () => {
               await deleteCharge(charge.id);
               router.push('/charges');

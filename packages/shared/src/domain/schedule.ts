@@ -566,3 +566,27 @@ export function computeMonthlyBudget(
 // ============================================================================
 
 export { steps, round2 };
+
+/**
+ * Drops generated payments whose period already holds a kept (PAID or
+ * reconciled) payment, so an edit never duplicates history. Monthly and
+ * INSTALLMENT charges hold one payment per calendar month (match on
+ * `YYYY-MM`); other frequencies match on the exact day (`YYYY-MM-DD`).
+ * Order of the generated payments is kept; inputs are not mutated.
+ */
+export function dedupeGeneratedPayments(
+  generated: CreatePaymentInput[],
+  kept: Array<{ dueDate: string }>,
+  schedule: { type: Charge['type']; frequency: Charge['frequency'] }
+): CreatePaymentInput[] {
+  const length =
+    schedule.frequency === 'monthly' || schedule.type === 'INSTALLMENT'
+      ? 7
+      : 10;
+  const taken = new Set(
+    kept.map((payment) => payment.dueDate.slice(0, length))
+  );
+  return generated.filter(
+    (payment) => !taken.has(payment.dueDate.slice(0, length))
+  );
+}

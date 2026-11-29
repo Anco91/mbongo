@@ -21,7 +21,12 @@ jest.mock('@/server/db', () => ({
       update: jest.fn(),
       delete: jest.fn(),
     },
-    payment: { createMany: jest.fn(), deleteMany: jest.fn() },
+    payment: {
+      createMany: jest.fn(),
+      deleteMany: jest.fn(),
+      findMany: jest.fn(),
+    },
+    transaction: { deleteMany: jest.fn() },
   },
 }));
 
@@ -70,6 +75,7 @@ describe('ChargeService.create', () => {
     mockedTransaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma)
     );
+    (prisma.payment.findMany as jest.Mock).mockResolvedValue([]);
   });
 
   it('rejects an unknown account with a readable 422', async () => {
@@ -114,6 +120,7 @@ describe('ChargeService — other methods', () => {
     mockedTransaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma)
     );
+    (prisma.payment.findMany as jest.Mock).mockResolvedValue([]);
   });
 
   it('finds many charges with query', async () => {
@@ -237,6 +244,7 @@ describe('ChargeService — dueDay (design D4, tasks 4.4)', () => {
     mockedTransaction.mockImplementation((fn: (tx: unknown) => unknown) =>
       fn(prisma)
     );
+    (prisma.payment.findMany as jest.Mock).mockResolvedValue([]);
   });
 
   it('persists dueDay at creation and generates due dates on the chosen day', async () => {
