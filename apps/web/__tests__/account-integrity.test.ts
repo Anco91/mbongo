@@ -51,11 +51,14 @@ describe('checkAccountClose (A1)', () => {
     ['estimatedTransfers', /estimated transfers/],
     ['activeIncomes', /active income sources/],
     ['activeCards', /active cards/],
-  ] as const)('refuses when %s is not zero, naming only that kind', (key, re) => {
-    const reason = checkAccountClose({ ...NO_OPEN, [key]: 2 });
-    expect(reason).toEqual(expect.stringMatching(re));
-    expect(reason).toEqual(expect.stringMatching(/cannot be closed/i));
-  });
+  ] as const)(
+    'refuses when %s is not zero, naming only that kind',
+    (key, re) => {
+      const reason = checkAccountClose({ ...NO_OPEN, [key]: 2 });
+      expect(reason).toEqual(expect.stringMatching(re));
+      expect(reason).toEqual(expect.stringMatching(/cannot be closed/i));
+    }
+  );
 
   it('lists every non-zero kind and omits the others', () => {
     const reason = checkAccountClose({
@@ -82,7 +85,9 @@ describe('checkAccountUsable (A1)', () => {
 
 describe('checkAccountEdit (A2)', () => {
   it('allows a harmless edit', () => {
-    expect(checkAccountEdit(ACCOUNT, { name: 'x' } as never, NO_DATA)).toBeNull();
+    expect(
+      checkAccountEdit(ACCOUNT, { name: 'x' } as never, NO_DATA)
+    ).toBeNull();
   });
 
   it('refuses an account settling itself', () => {
@@ -95,20 +100,30 @@ describe('checkAccountEdit (A2)', () => {
     expect(
       checkAccountEdit(ACCOUNT, { linkedAccountId: 'acc-2' }, NO_DATA)
     ).toBeNull();
-    expect(checkAccountEdit(ACCOUNT, { linkedAccountId: null }, NO_DATA)).toBeNull();
+    expect(
+      checkAccountEdit(ACCOUNT, { linkedAccountId: null }, NO_DATA)
+    ).toBeNull();
   });
 
   it('refuses a status change, in both directions', () => {
     const msg = 'Use the close endpoint to change the account status';
     expect(checkAccountEdit(ACCOUNT, { status: 'CLOSED' }, NO_DATA)).toBe(msg);
     expect(
-      checkAccountEdit({ ...ACCOUNT, status: 'CLOSED' }, { status: 'ACTIVE' }, NO_DATA)
+      checkAccountEdit(
+        { ...ACCOUNT, status: 'CLOSED' },
+        { status: 'ACTIVE' },
+        NO_DATA
+      )
     ).toBe(msg);
   });
 
   it('refuses a hand-set closing date', () => {
     expect(
-      checkAccountEdit(ACCOUNT, { closedAt: '2026-11-01T00:00:00.000Z' }, NO_DATA)
+      checkAccountEdit(
+        ACCOUNT,
+        { closedAt: '2026-11-01T00:00:00.000Z' },
+        NO_DATA
+      )
     ).toBe('Use the close endpoint to change the account status');
   });
 
@@ -128,12 +143,18 @@ describe('checkAccountEdit (A2)', () => {
     const data = { ...NO_DATA, [key]: 1 };
     const msg = 'Currency and type cannot change once the account has history';
     expect(checkAccountEdit(ACCOUNT, { currency: 'EUR' }, data)).toBe(msg);
-    expect(checkAccountEdit(ACCOUNT, { accountType: 'SAVINGS' }, data)).toBe(msg);
+    expect(checkAccountEdit(ACCOUNT, { accountType: 'SAVINGS' }, data)).toBe(
+      msg
+    );
   });
 
   it('allows changing currency and type with no history', () => {
     expect(
-      checkAccountEdit(ACCOUNT, { currency: 'EUR', accountType: 'SAVINGS' }, NO_DATA)
+      checkAccountEdit(
+        ACCOUNT,
+        { currency: 'EUR', accountType: 'SAVINGS' },
+        NO_DATA
+      )
     ).toBeNull();
   });
 
