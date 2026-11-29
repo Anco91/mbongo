@@ -25,7 +25,8 @@ export class MonthlyBudgetService {
    * Prepare a month (idempotent upsert).
    * Marks the month as prepared with the current timestamp.
    */
-  async prepare(month: string): Promise<MonthlyBudget> {
+  async prepare(month: string, now: Date = new Date()): Promise<MonthlyBudget> {
+    void now; // Advisor stub (change D): the Executor applies checkPreparableMonth
     const row = await prisma.monthlyBudget.upsert({
       where: { month },
       update: { preparedAt: new Date() },
