@@ -60,7 +60,6 @@ L'API SHALL exposer `PATCH /api/transfers/{id}` (montant EUR réellement crédit
 - **WHEN** la finalisation est soumise sur un transfert `CLOSED`
 - **THEN** la réponse est 409 et aucune transaction n'est créée
 
-## ADDED Requirements
 
 ### Requirement: Lister les transferts
 
