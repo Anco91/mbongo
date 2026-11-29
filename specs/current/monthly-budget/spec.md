@@ -21,7 +21,7 @@ Le système SHALL retenir, pour chaque mois calendaire, s'il a été préparé p
 
 ### Requirement: Invitation à préparer le mois courant
 
-L'UI SHALL afficher sur le dashboard une invitation à préparer le mois courant tant que ce mois n'est pas marqué préparé. L'invitation SHALL nommer le mois (« Budget de novembre ») et proposer une action principale « Préparer le mois ». Une fois le mois préparé, l'invitation SHALL disparaître et laisser place à un accès discret à la modification.
+L'UI SHALL afficher sur le dashboard une invitation à préparer le mois courant tant que ce mois n'est pas marqué préparé, et proposer aussi la préparation du mois suivant (carte du mois suivant ; lien « Préparer <mois suivant> » sur la carte du mois courant, préparé ou non). Aucune carte n'est affichée pour les autres mois. Le mois consulté SHALL être lu dans l'URL (`?month=AAAA-MM`, défaut : mois courant, clé invalide : mois courant). L'invitation SHALL nommer le mois (« Budget de novembre ») et proposer une action principale « Préparer le mois ». Une fois le mois préparé, l'invitation SHALL disparaître et laisser place à un accès discret à la modification.
 
 #### Scenario: Invitation visible
 
@@ -32,6 +32,18 @@ L'UI SHALL afficher sur le dashboard une invitation à préparer le mois courant
 
 - **WHEN** l'utilisateur termine la préparation du mois courant
 - **THEN** la carte d'invitation disparaît du dashboard et un lien « Modifier » reste accessible
+
+#### Scenario: Mois suivant
+
+- **GIVEN** le mois suivant consulté
+- **WHEN** le dashboard s'affiche
+- **THEN** la carte propose de préparer ce mois (ou de le modifier s'il l'est)
+
+#### Scenario: Mois lointain
+
+- **GIVEN** un mois consulté à plus d'un mois d'aujourd'hui
+- **WHEN** le dashboard s'affiche
+- **THEN** aucune carte de préparation n'est affichée
 
 #### Scenario: Mois passé non préparé
 
@@ -194,7 +206,7 @@ Pour un mois courant ou futur, le solde projeté d'un compte actif qui a un sold
 
 ### Requirement: Récapitulatif du mois préparé
 
-Le récapitulatif SHALL afficher les revenus du mois, le total des échéances du mois hors provisions, le total des provisions, le total des charges du mois et le « Reste à vivre (budget) » (revenus − charges ; distinct du « Reste à vivre (comptes) » du dashboard). Les revenus SHALL être les revenus attendus du mois : pour chaque source de revenu active due dans le mois, le montant confirmé pour ce mois s'il existe, sinon le montant prévu de la source (jamais les deux). Les transactions positives sans lien à une source ne SHALL pas être comptées. La tuile se nomme « Revenus prévus ». Les échéances du mois SHALL être requêtées à la source pour le mois préparé. Le total des charges SHALL réutiliser le calcul de budget mensuel existant, sans double comptage des provisions. Les paiements annulés (`CANCELLED`) ou échoués (`FAILED`) SHALL ne pas compter dans les charges. Une provision SHALL ne compter que dans les mois compris entre le début et la fin de sa charge (mois de la date de fin inclus), et SHALL être convertie en EUR au taux du foyer quand la charge est en CHF. Pour un même mois, le total des charges du budget, du Sankey et du donut SHALL être identique.
+Le récapitulatif SHALL afficher les revenus du mois, le total des échéances du mois hors provisions, le total des provisions, le total des charges du mois et le « Reste à vivre (budget) » (revenus − charges ; distinct du « Reste à vivre (comptes) » du dashboard). Les revenus SHALL être les revenus attendus du mois : pour chaque source de revenu active due dans le mois, le montant confirmé pour ce mois s'il existe, sinon le montant prévu de la source (jamais les deux). Les transactions positives sans lien à une source ne SHALL pas être comptées. La tuile se nomme « Revenus prévus ». Les échéances du mois SHALL être requêtées à la source pour le mois préparé. Le total des charges SHALL réutiliser le calcul de budget mensuel existant, sans double comptage des provisions. Les paiements annulés (`CANCELLED`) ou échoués (`FAILED`) SHALL ne pas compter dans les charges. Une provision SHALL ne compter que dans les mois compris entre le début et la fin de sa charge (mois de la date de fin inclus), et SHALL être convertie en EUR au taux du foyer quand la charge est en CHF. Pour un même mois, le total des charges du budget, du Sankey et du donut SHALL être identique. Le récapitulatif SHALL afficher les mêmes montants que le plan du mois du dashboard (`computeMonthPlan`) : les échéances persistées et les échéances prévues non encore persistées comptent, hors paiements annulés ou échoués ; échéances + provisions = charges et revenus − charges = reste à vivre.
 
 #### Scenario: Calcul du reste à vivre
 
@@ -268,12 +280,30 @@ Le récapitulatif SHALL afficher les revenus du mois, le total des échéances d
 
 ### Requirement: Terminer et rouvrir la préparation
 
-Le récapitulatif SHALL proposer l'action principale « Terminer ». Terminer SHALL marquer le mois préparé puis ramener l'utilisateur au dashboard. L'utilisateur SHALL pouvoir rouvrir un mois préparé pour le modifier sans perdre son état ni dupliquer ses revenus.
+Le récapitulatif SHALL proposer l'action principale « Terminer ». Terminer SHALL marquer le mois préparé, enregistrer le solde de départ suggéré des comptes actifs qui n'en ont pas encore pour un mois commencé (courant ou passé), puis ouvrir le dashboard sur le mois préparé (`/?month=AAAA-MM`). Un solde déjà enregistré SHALL rester inchangé ; un mois futur n'enregistre aucun solde. En cas d'échec l'utilisateur SHALL voir un message d'erreur et rester sur le parcours. L'utilisateur SHALL pouvoir rouvrir un mois préparé pour le modifier sans perdre son état ni dupliquer ses revenus.
 
 #### Scenario: Fin de préparation
 
 - **WHEN** l'utilisateur appuie sur « Terminer » au récapitulatif
-- **THEN** le mois est marqué préparé et le dashboard affiche le budget du mois sans invitation
+- **THEN** le mois est marqué préparé et le dashboard affiche le budget de ce mois sans invitation
+
+#### Scenario: Terminer le mois courant
+
+- **GIVEN** le dernier écran du parcours du mois courant, un compte avec un solde enregistré et un sans
+- **WHEN** l'utilisateur termine
+- **THEN** le solde de départ suggéré du second compte est enregistré, le premier reste inchangé et le dashboard s'ouvre sur ce mois
+
+#### Scenario: Terminer le mois suivant
+
+- **GIVEN** le parcours du mois suivant
+- **WHEN** l'utilisateur termine
+- **THEN** le mois est marqué préparé, aucun solde de départ n'est enregistré et le dashboard s'ouvre sur le mois suivant
+
+#### Scenario: Échec de préparation
+
+- **GIVEN** une préparation qui échoue
+- **WHEN** l'utilisateur termine
+- **THEN** un message d'erreur est affiché et le parcours reste ouvert
 
 #### Scenario: Réouverture
 
@@ -307,3 +337,18 @@ Un mois futur affiche uniquement les revenus et charges de ce mois ; aucun solde
 - **WHEN** le curseur passe de décembre à janvier
 - **THEN** le reste à vivre est identique et aucun patrimoine n'augmente
 
+### Requirement: Fenêtre de préparation
+
+`PUT /api/monthly-budgets/{month}` SHALL refuser en 422 un mois à plus de 12 mois avant ou après le mois courant (bornes incluses) et SHALL refuser en 400 un corps qui n'est pas un objet JSON valide.
+
+#### Scenario: Mois hors fenêtre
+
+- **GIVEN** le mois courant 2026-11
+- **WHEN** la préparation de 2027-12 est demandée
+- **THEN** la réponse est 422 et rien n'est enregistré
+
+#### Scenario: Corps invalide
+
+- **GIVEN** un corps qui n'est pas du JSON
+- **WHEN** la préparation est demandée
+- **THEN** la réponse est 400
