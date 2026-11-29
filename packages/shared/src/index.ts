@@ -46,6 +46,7 @@ export * from './contracts/month-start-balances.http';
 export * from './domain/schedule';
 export * from './domain/charge-schedule';
 export * from './domain/charge-removal';
+export * from './domain/account-integrity';
 export * from './domain/balance';
 export * from './domain/conversion';
 export * from './domain/card-billing';

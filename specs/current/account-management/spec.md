@@ -91,12 +91,27 @@ L'API SHALL exposer `POST /api/snapshots` enregistrant le solde réel déclaré 
 
 ### Requirement: Clôture et suppression d'un compte
 
-Un compte SHALL pouvoir être clos (statut `CLOSED` + date de clôture) sans suppression de données. Un compte vierge (aucune transaction, snapshot, transfert, charge) SHALL pouvoir être supprimé définitivement ; un compte avec données SHALL être refusé en 409 avec l'invitation à le clôturer.
+Un compte SHALL pouvoir être clos (statut `CLOSED` + date de clôture) sans suppression de données. La clôture (`POST /api/accounts/{id}/close`) SHALL être refusée en 409 tant que le compte porte des paiements en attente, des charges actives (sans date de fin ou de fin non échue), des transferts `ESTIMATED` (source ou cible), des revenus actifs ou des cartes actives réglées sur lui ; le message nomme ce qui bloque. Clore un compte déjà clos SHALL le renvoyer inchangé. Un compte clos SHALL refuser en 422 toute nouvelle charge, transaction ou revenu, tout déplacement d'une charge ou d'un revenu vers lui et l'auto-débit d'un paiement coché payé. La modification d'un compte SHALL refuser en 422 un changement de devise ou de type dès que le compte porte des transactions, relevés, transferts, charges ou revenus, un compte de règlement égal au compte lui-même et tout changement de statut ; `status` et `closedAt` ne SHALL être écrits que par la clôture. Un compte vierge SHALL pouvoir être supprimé définitivement ; dès qu'un enregistrement pointe sur lui (transactions, relevés, transferts entrants ou sortants, charges, revenus, cartes réglées sur lui, soldes de début de mois), la suppression SHALL être refusée en 409 avec l'invitation à le clôturer.
 
 #### Scenario: Clôture d'un compte avec historique
 
-- **WHEN** l'utilisateur clôture le compte BNP Joint (avec transactions)
+- **WHEN** l'utilisateur clôture le compte BNP Joint (avec transactions, sans paiement en attente, charge active, transfert estimé, revenu actif ni carte active)
 - **THEN** le compte passe au statut `CLOSED` avec une date de clôture et toutes ses données sont conservées
+
+#### Scenario: Clôture refusée
+
+- **WHEN** la clôture d'un compte ayant un paiement en attente est soumise
+- **THEN** la réponse est 409, le message cite les paiements en attente et le compte reste actif
+
+#### Scenario: Compte clos qui ne reçoit plus rien
+
+- **WHEN** une charge est créée sur un compte `CLOSED`
+- **THEN** la réponse est 422 et rien n'est écrit
+
+#### Scenario: Devise gelée par l'historique
+
+- **WHEN** la devise d'un compte ayant des transactions passe de CHF à EUR
+- **THEN** la réponse est 422 et le compte est inchangé
 
 #### Scenario: Suppression d'un compte vierge
 
@@ -105,7 +120,7 @@ Un compte SHALL pouvoir être clos (statut `CLOSED` + date de clôture) sans sup
 
 #### Scenario: Suppression refusée si données existantes
 
-- **WHEN** l'utilisateur tente de supprimer un compte ayant des transactions
+- **WHEN** l'utilisateur tente de supprimer un compte ayant des transactions, ou ayant reçu un transfert
 - **THEN** la réponse est 409 et aucune donnée n'est effacée
 
 ### Requirement: Pagination de la liste des comptes

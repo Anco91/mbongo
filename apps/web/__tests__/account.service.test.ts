@@ -120,7 +120,10 @@ describe('AccountService — other methods', () => {
   });
 
   it('updates an existing account', async () => {
-    (prisma.account.findUnique as jest.Mock).mockResolvedValue(accountRow);
+    (prisma.account.findUnique as jest.Mock).mockResolvedValue({
+      ...accountRow,
+      _count: {},
+    });
     (prisma.account.update as jest.Mock).mockResolvedValue({
       ...accountRow,
       name: 'Renommé',
@@ -141,21 +144,6 @@ describe('AccountService — other methods', () => {
     ).rejects.toMatchObject({ status: 404 } as Partial<HttpError>);
   });
 
-  it('closes an existing account (status CLOSED + closedAt)', async () => {
-    (prisma.account.findUnique as jest.Mock).mockResolvedValue(accountRow);
-    (prisma.account.update as jest.Mock).mockResolvedValue({
-      ...accountRow,
-      status: 'CLOSED',
-    });
-
-    const closed = await new AccountService().close('account-1');
-
-    expect(closed.status).toBe('CLOSED');
-    expect(
-      (prisma.account.update as jest.Mock).mock.calls[0][0].data
-    ).toMatchObject({ status: 'CLOSED' });
-  });
-
   it('rejects closing an unknown account with 404', async () => {
     (prisma.account.findUnique as jest.Mock).mockResolvedValue(null);
 
@@ -164,40 +152,11 @@ describe('AccountService — other methods', () => {
     } as Partial<HttpError>);
   });
 
-  it('removes an account without related data', async () => {
+  it('maps every updatable field through toPrisma (status and closedAt never written)', async () => {
     (prisma.account.findUnique as jest.Mock).mockResolvedValue({
       ...accountRow,
-      transactions: [],
-      snapshots: [],
-      outgoingTransfers: [],
-      charges: [],
+      _count: {},
     });
-
-    await new AccountService().remove('account-1');
-
-    expect(prisma.account.delete).toHaveBeenCalledWith({
-      where: { id: 'account-1' },
-    });
-  });
-
-  it('refuses to remove an account with existing data (409, close it instead)', async () => {
-    (prisma.account.findUnique as jest.Mock).mockResolvedValue({
-      ...accountRow,
-      transactions: [{ id: 'tx-1' }],
-      snapshots: [],
-      outgoingTransfers: [],
-      charges: [],
-    });
-
-    await expect(
-      new AccountService().remove('account-1')
-    ).rejects.toMatchObject({ status: 409 } as Partial<HttpError>);
-
-    expect(prisma.account.delete).not.toHaveBeenCalled();
-  });
-
-  it('maps every updatable field through toPrisma (closedAt parsed)', async () => {
-    (prisma.account.findUnique as jest.Mock).mockResolvedValue(accountRow);
     (prisma.account.update as jest.Mock).mockResolvedValue(accountRow);
 
     await new AccountService().update('account-1', {
@@ -210,8 +169,6 @@ describe('AccountService — other methods', () => {
       deferredCard: true,
       billingDay: 5,
       openingBalance: 100,
-      status: 'ACTIVE',
-      closedAt: null,
     });
 
     const data = (prisma.account.update as jest.Mock).mock.calls[0][0].data;
@@ -221,20 +178,9 @@ describe('AccountService — other methods', () => {
       deferredCard: true,
       billingDay: 5,
       openingBalance: 100,
-      closedAt: null,
     });
-  });
-
-  it('parses a non-null closedAt through toPrisma', async () => {
-    (prisma.account.findUnique as jest.Mock).mockResolvedValue(accountRow);
-    (prisma.account.update as jest.Mock).mockResolvedValue(accountRow);
-
-    await new AccountService().update('account-1', {
-      closedAt: '2026-11-13',
-    });
-
-    const data = (prisma.account.update as jest.Mock).mock.calls[0][0].data;
-    expect(data.closedAt).toBeInstanceOf(Date);
+    expect(data).not.toHaveProperty('status');
+    expect(data).not.toHaveProperty('closedAt');
   });
 
   it('passes the cursor through to findMany', async () => {

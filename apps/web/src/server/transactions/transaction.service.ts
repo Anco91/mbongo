@@ -7,6 +7,7 @@ import {
   TransactionQuery,
   CreateTransactionInput,
   UpdateTransactionInput,
+  checkAccountUsable,
   checkTransactionLinkEdit,
 } from '@mbongo/shared';
 import { Prisma } from '@prisma/client';
@@ -36,6 +37,13 @@ export class TransactionService {
   async create(input: CreateTransactionInput): Promise<Transaction> {
     const linkRefusal = checkTransactionLinkEdit(null, input);
     if (linkRefusal) throw new HttpError(422, linkRefusal);
+    const account = await prisma.account.findUnique({
+      where: { id: input.accountId },
+    });
+    if (account) {
+      const closedRefusal = checkAccountUsable(account);
+      if (closedRefusal) throw new HttpError(422, { message: closedRefusal });
+    }
     const row = await prisma.transaction.create({
       data: {
         accountId: input.accountId,
