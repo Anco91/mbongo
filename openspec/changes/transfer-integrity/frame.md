@@ -3,7 +3,7 @@ id: transfer-integrity
 status: ready
 branch: claude/change-a-delivery-pr119-umj7p7
 tier: medium
-locked_at:
+locked_at: 64f8865
 locked_tests:
   - apps/web/__tests__/transfer-integrity.test.ts
   - apps/web/__tests__/transfer-integrity.service.test.ts
