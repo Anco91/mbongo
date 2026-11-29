@@ -16,11 +16,11 @@ Sub-spec delivered and reviewed; PR 122 opened (SES-1).
 
 - Merge the PR on green checks.
 - `openspec validate` not run (CLI unavailable here).
-- Change folder stays in `openspec/changes/` like changes A-C (no archive step done for them either).
+- None: PR 122 merged, change archived to `openspec/changes/archive/2026-11-29-month-preparation/`.
 
 ## Decisions
 
-- Archive left out to stay consistent with changes A, B, C (still in `openspec/changes/`).
+- Nit `_count ?? {}` in `account.service.ts` kept: `m2-linked-account.test.ts` mocks return no `_count`, removing it needs a locked-test change (human gate).
 
 ## Files touched
 
@@ -32,7 +32,7 @@ Not rerun in this session (docs-only commit on top of the delivered code). Execu
 
 ## Blockers / risks
 
-- Open nit from change C: `_count ?? {}` in `account.service.ts`.
+- `openspec validate` never run (CLI not installable here).
 
 ## Next action
 
