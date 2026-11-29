@@ -19,9 +19,12 @@ describe('checkTransferClose (T4)', () => {
     expect(reason).toEqual(expect.stringMatching(/complete|receiv/i));
   });
 
-  it.each(['COMPLETED', 'CLOSED'] as const)('allows a %s transfer', (status) => {
-    expect(checkTransferClose({ status })).toBeNull();
-  });
+  it.each(['COMPLETED', 'CLOSED'] as const)(
+    'allows a %s transfer',
+    (status) => {
+      expect(checkTransferClose({ status })).toBeNull();
+    }
+  );
 });
 
 describe('checkTransferReception (T6)', () => {

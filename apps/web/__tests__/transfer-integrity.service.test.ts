@@ -34,7 +34,8 @@ jest.mock('@/server/db', () => ({
 import { prisma } from '@/server/db';
 
 const transferFindUnique = prisma.transfer.findUnique as jest.Mock;
-const transferFindUniqueOrThrow = prisma.transfer.findUniqueOrThrow as jest.Mock;
+const transferFindUniqueOrThrow = prisma.transfer
+  .findUniqueOrThrow as jest.Mock;
 const transferUpdate = prisma.transfer.update as jest.Mock;
 const transferUpdateMany = prisma.transfer.updateMany as jest.Mock;
 const accountFindUnique = prisma.account.findUnique as jest.Mock;
@@ -200,9 +201,9 @@ describe('TransactionService (T5)', () => {
   it('refuses to move the amount of a transfer leg (422)', async () => {
     txFindUnique.mockResolvedValue(leg);
 
-    await expect(service.update('tx-1', { amount: -900 })).rejects.toMatchObject(
-      { status: 422 }
-    );
+    await expect(
+      service.update('tx-1', { amount: -900 })
+    ).rejects.toMatchObject({ status: 422 });
     expect(txUpdate).not.toHaveBeenCalled();
   });
 
