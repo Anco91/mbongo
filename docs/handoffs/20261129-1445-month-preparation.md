@@ -4,7 +4,7 @@ Sub-spec: `openspec/changes/month-preparation/frame.md` · Handoff: `docs/handof
 
 ## Trigger
 
-Sub-spec delivered and reviewed; PR opened (SES-1).
+Sub-spec delivered and reviewed; PR 122 opened (SES-1).
 
 ## Done
 
