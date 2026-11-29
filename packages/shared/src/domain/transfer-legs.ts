@@ -182,13 +182,34 @@ export interface TransactionLinkRef {
  * transaction through the public API: no hand-made `transferId` /
  * `transferRole` (only TransferService writes them), and a transfer leg keeps
  * its account and amount. Values equal to the stored ones are not changes.
- * Stub: the Executor replaces the body.
  */
 export function checkTransactionLinkEdit(
   existing: TransactionLinkRef | null,
   input: TransactionLinkFields
 ): string | null {
-  void existing;
-  void input;
-  throw new Error('not implemented');
+  const handMade = 'A transaction cannot be linked to a transfer by hand';
+  if (existing === null) {
+    return (input.transferId ?? null) !== null ||
+      (input.transferRole ?? null) !== null
+      ? handMade
+      : null;
+  }
+  if (
+    (input.transferId !== undefined &&
+      input.transferId !== existing.transferId) ||
+    (input.transferRole !== undefined &&
+      input.transferRole !== existing.transferRole)
+  ) {
+    return handMade;
+  }
+  if (existing.transferId !== null) {
+    const accountChanged =
+      input.accountId !== undefined && input.accountId !== existing.accountId;
+    const amountChanged =
+      input.amount !== undefined && isAmountOff(input.amount, existing.amount);
+    if (accountChanged || amountChanged) {
+      return 'A transfer leg keeps its account and amount';
+    }
+  }
+  return null;
 }

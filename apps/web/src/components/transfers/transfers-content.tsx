@@ -25,6 +25,7 @@ import {
   transferFees,
   filterVisibleTransfers,
   isTransferClosed,
+  checkTransferClose,
   isExternalTransfer,
   type Transfer,
 } from '@mbongo/shared';
@@ -96,9 +97,10 @@ export function TransfersContent(): JSX.Element {
                 </CardTitle>
                 <div className="flex items-center gap-2">
                   <StatusBadge status={statusLabel(transfer.status)} />
-                  {!isTransferClosed(transfer) && (
-                    <CloseTransferButton transferId={transfer.id} />
-                  )}
+                  {checkTransferClose(transfer) === null &&
+                    !isTransferClosed(transfer) && (
+                      <CloseTransferButton transferId={transfer.id} />
+                    )}
                 </div>
               </div>
             </CardHeader>

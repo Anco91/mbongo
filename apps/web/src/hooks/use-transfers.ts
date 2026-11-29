@@ -21,6 +21,8 @@ import {
 } from '@tanstack/react-query';
 import { transfersRepository } from '@/repositories/transfers.repository';
 import { transferQueries } from '@/queries/transfers';
+import { accountQueries } from '@/queries/accounts';
+import { transactionQueries } from '@/queries/transactions';
 import type {
   Transfer,
   TransferQuery,
@@ -52,6 +54,10 @@ export function useCreateTransfer(): UseMutationResult<
       transfersRepository.create(input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: transferQueries.all() });
+      void queryClient.invalidateQueries({ queryKey: accountQueries.all() });
+      void queryClient.invalidateQueries({
+        queryKey: transactionQueries.all(),
+      });
     },
   });
 }
@@ -72,6 +78,10 @@ export function useCompleteTransfer(): UseMutationResult<
       transfersRepository.completeTransfer(id, input),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: transferQueries.all() });
+      void queryClient.invalidateQueries({ queryKey: accountQueries.all() });
+      void queryClient.invalidateQueries({
+        queryKey: transactionQueries.all(),
+      });
     },
   });
 }
@@ -86,6 +96,10 @@ export function useCloseTransfer(): UseMutationResult<Transfer, Error, string> {
     mutationFn: (id: string) => transfersRepository.closeTransfer(id),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: transferQueries.all() });
+      void queryClient.invalidateQueries({ queryKey: accountQueries.all() });
+      void queryClient.invalidateQueries({
+        queryKey: transactionQueries.all(),
+      });
     },
   });
 }

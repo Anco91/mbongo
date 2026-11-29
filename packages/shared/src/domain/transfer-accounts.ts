@@ -57,11 +57,10 @@ export function settleSameCurrencyTransfer(
 
 /**
  * Refusal reason when the receiving account of a phase 2 cannot take the
- * credit (closed), else null. Stub: the Executor replaces the body.
+ * credit (closed), else null.
  */
 export function checkTransferReception(
   target: Pick<TransferAccountRef, 'status'>
 ): string | null {
-  void target;
-  throw new Error('not implemented');
+  return target.status === 'CLOSED' ? 'Target account is closed' : null;
 }
