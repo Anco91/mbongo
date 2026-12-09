@@ -22,6 +22,7 @@ import {
   computeMonthState,
   computeProjectedBalance,
   explainProjectedBalance,
+  roundCents,
   type ProjectionInput,
   type BalanceExplanation,
   type MonthState,
@@ -86,8 +87,6 @@ export interface WealthSummary {
    */
   overdue: OverduePayments;
 }
-
-const roundCents = (value: number): number => Math.round(value * 100) / 100 + 0;
 
 /** Overdue payments of anchored accounts (current/future month only). */
 function computeOverdue(

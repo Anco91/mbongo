@@ -28,7 +28,10 @@ interface WealthCardProps {
   rate: number | null;
   /** Chiffres du mois choisi (soldes, ou budget seul pour un mois futur). */
   view: WealthView;
-  /** Mois du curseur, `YYYY-MM` (libellé « Projeté fin <mois> »). */
+  /**
+   * Mois du curseur, `YYYY-MM` : libellés « Projeté fin <mois> »,
+   * « Reste à vivre fin <mois> », échéances en retard et budget d'un mois futur.
+   */
   selectedMonth?: string;
 }
 
@@ -245,7 +248,7 @@ export function WealthCard({
         {terms.length > 0 && (
           <ul
             aria-label="Détail du patrimoine"
-            className="mt-3 hidden space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600 group-focus-within:block group-hover:block"
+            className="mt-3 hidden space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600 group-focus-within:block group-hover:block [@media(hover:none)]:block"
           >
             {terms.map((term) => (
               <NetWorthTermRow
