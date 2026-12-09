@@ -8,8 +8,11 @@
 
 'use client';
 
+import Link from 'next/link';
 import type {
+  BalanceExplanation,
   ConsolidatedBalance,
+  FlowCategory,
   NetWorthTerm,
   WealthView,
 } from '@mbongo/shared';
@@ -23,30 +26,90 @@ interface WealthCardProps {
   consolidated: ConsolidatedBalance;
   /** Taux courant affiché (pour la conversion parallèle). */
   rate: number | null;
-  /** Charges dues du mois courant, EUR (null : inconnu). */
-  dueChargesEur: number | null;
-  /** Patrimoine net des charges dues, EUR. */
-  netOfDueEur: number | null;
-  /** Reste à vivre des comptes (hors épargne), EUR. */
-  remainingToLiveEur: number | null;
   /** Chiffres du mois choisi (soldes, ou budget seul pour un mois futur). */
   view: WealthView;
   /** Mois du curseur, `YYYY-MM` (libellé « Projeté fin <mois> »). */
   selectedMonth?: string;
 }
 
-function NetWorthTermRow({ term }: { term: NetWorthTerm }): JSX.Element {
+const START_LABELS: Record<BalanceExplanation['startKind'], string> = {
+  saved: 'enregistré',
+  today: "aujourd'hui",
+  monthEnd: 'fin de mois',
+};
+
+const FLOW_LABELS: Array<[FlowCategory, string]> = [
+  ['income', 'Revenus'],
+  ['transferIn', 'Virements reçus'],
+  ['transferOut', 'Virements envoyés'],
+  ['charge', 'Charges'],
+  ['card', 'Carte'],
+  ['other', 'Autres'],
+];
+
+function ExplanationLine({
+  label,
+  amount,
+  currency,
+}: {
+  label: string;
+  amount: number;
+  currency: string;
+}): JSX.Element {
+  return (
+    <div className="flex justify-between">
+      <dt>{label}</dt>
+      <dd className="tabular-nums">{formatAmount(amount, currency)}</dd>
+    </div>
+  );
+}
+
+function NetWorthTermRow({
+  term,
+  explanation,
+}: {
+  term: NetWorthTerm;
+  explanation?: BalanceExplanation;
+}): JSX.Element {
   const isOverdraft = term.kind === 'overdraft';
   return (
-    <li className="flex items-baseline gap-1.5">
-      <span aria-hidden="true">{isOverdraft ? '−' : '+'}</span>
-      <span className="tabular-nums">
-        {formatAmount(Math.abs(term.balance), term.currency)}
-      </span>
-      <span className="truncate">
-        {term.name}
-        {isOverdraft && ' découvert'}
-      </span>
+    <li>
+      <details>
+        <summary className="flex cursor-pointer items-baseline gap-1.5">
+          <span aria-hidden="true">{isOverdraft ? '−' : '+'}</span>
+          <span className="tabular-nums">
+            {formatAmount(Math.abs(term.balance), term.currency)}
+          </span>
+          <span className="truncate">
+            {term.name}
+            {isOverdraft && ' découvert'}
+          </span>
+        </summary>
+        {explanation && (
+          <dl className="ml-4 mt-1 space-y-0.5 text-slate-500">
+            <ExplanationLine
+              label={`Départ (${START_LABELS[explanation.startKind]})`}
+              amount={explanation.start}
+              currency={term.currency}
+            />
+            {FLOW_LABELS.filter(([key]) => explanation.flows[key] !== 0).map(
+              ([key, label]) => (
+                <ExplanationLine
+                  key={key}
+                  label={label}
+                  amount={explanation.flows[key]}
+                  currency={term.currency}
+                />
+              )
+            )}
+            <ExplanationLine
+              label="= solde"
+              amount={explanation.end}
+              currency={term.currency}
+            />
+          </dl>
+        )}
+      </details>
     </li>
   );
 }
@@ -93,9 +156,6 @@ function FutureBudgetCard({
 export function WealthCard({
   consolidated,
   rate,
-  dueChargesEur,
-  netOfDueEur,
-  remainingToLiveEur,
   view,
   selectedMonth,
 }: WealthCardProps): JSX.Element {
@@ -104,9 +164,8 @@ export function WealthCard({
   const { terms } = view;
   const totalEur = view.totalEur;
   const isProjected = view.state !== 'past';
-  // Dues, net worth and reste à vivre describe today: shown on the current
-  // month only. A past or future month already nets its own charges.
-  const showTodayLines = view.state === 'current';
+  const { summary } = view;
+  const monthLabel = selectedMonth ? monthNameLabel(selectedMonth) : 'ce mois';
 
   if (view.kind === 'budget') {
     return <FutureBudgetCard view={view} month={selectedMonth} />;
@@ -148,31 +207,40 @@ export function WealthCard({
             </p>
           </div>
         </div>
-        {showTodayLines && dueChargesEur !== null && dueChargesEur > 0 && (
-          <dl className="mt-3 space-y-0.5 border-t border-slate-100 pt-3 text-xs text-slate-600">
-            <div className="flex justify-between">
-              <dt>dont charges dues</dt>
-              <dd className="tabular-nums">
-                {formatAmount(convert(dueChargesEur), displayCurrency)}
-              </dd>
-            </div>
-            {netOfDueEur !== null && (
-              <div className="flex justify-between font-medium text-slate-900">
-                <dt>Patrimoine net</dt>
-                <dd className="tabular-nums">
-                  {formatAmount(convert(netOfDueEur), displayCurrency)}
-                </dd>
-              </div>
-            )}
-            {remainingToLiveEur !== null && (
-              <div className="flex justify-between">
-                <dt>Reste à vivre (comptes)</dt>
-                <dd className="tabular-nums">
-                  {formatAmount(convert(remainingToLiveEur), displayCurrency)}
-                </dd>
-              </div>
-            )}
-          </dl>
+        {summary && (
+          <div className="mt-3 border-t border-slate-100 pt-3 text-xs text-slate-600">
+            <p>Reste à vivre fin {monthLabel}</p>
+            <p className="text-2xl font-semibold tracking-tight text-slate-900">
+              {summary.remainingToLiveEur !== null
+                ? formatAmount(
+                    convert(summary.remainingToLiveEur),
+                    displayCurrency
+                  )
+                : 'indisponible'}
+            </p>
+            <p className="text-slate-500">avant dépenses courantes</p>
+            <p className="mt-1 flex justify-between">
+              <span>dont épargne</span>
+              <span className="tabular-nums">
+                {summary.savingsEur !== null
+                  ? formatAmount(convert(summary.savingsEur), displayCurrency)
+                  : 'indisponible'}
+              </span>
+            </p>
+          </div>
+        )}
+        {summary && summary.overdue.count > 0 && (
+          <p className="mt-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-800">
+            {summary.overdue.count} échéance
+            {summary.overdue.count > 1 ? 's' : ''} d&apos;avant {monthLabel} non
+            réglée{summary.overdue.count > 1 ? 's' : ''}
+            {summary.overdue.totalEur !== null &&
+              ` (${formatAmount(convert(summary.overdue.totalEur), displayCurrency)})`}{' '}
+            — non déduites.{' '}
+            <Link href="/schedule" className="font-medium underline">
+              Voir les échéances
+            </Link>
+          </p>
         )}
         {terms.length > 0 && (
           <ul
@@ -180,7 +248,11 @@ export function WealthCard({
             className="mt-3 hidden space-y-1 border-t border-slate-100 pt-3 text-xs text-slate-600 group-focus-within:block group-hover:block"
           >
             {terms.map((term) => (
-              <NetWorthTermRow key={term.accountId} term={term} />
+              <NetWorthTermRow
+                key={term.accountId}
+                term={term}
+                explanation={view.explanations[term.accountId]}
+              />
             ))}
           </ul>
         )}

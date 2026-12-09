@@ -7,6 +7,7 @@
 import { format } from 'date-fns';
 import { cardBilling } from '../../domain/card-billing';
 import { balanceAsOf } from '../../domain/balance';
+import { counterValue } from '../../domain/conversion';
 import { computeMonthExpectedIncome } from '../../domain/income';
 import type { Account } from '../../schemas/account';
 import type { Charge } from '../../schemas/charge';
@@ -44,6 +45,22 @@ export interface ProjectedBalance {
   balances: Record<string, number>;
   /** Consolidated EUR; null without a rate. */
   totalEur: number | null;
+}
+
+/** Category of a projected flow (spec `wealth-card-month-truth`). */
+export type FlowCategory =
+  'income' | 'transferIn' | 'transferOut' | 'charge' | 'card' | 'other';
+
+/** Where the end-of-month balance of one account comes from. */
+export interface BalanceExplanation {
+  accountId: string;
+  /** Saved start (anchored), today's balance, or the real end of a past month. */
+  start: number;
+  startKind: 'saved' | 'today' | 'monthEnd';
+  /** Signed sum per category, native currency, cent-rounded; every key present (0 when none). */
+  flows: Record<FlowCategory, number>;
+  /** Equals `computeProjectedBalance(input).balances[accountId]`. */
+  end: number;
 }
 
 const MONTH_LENGTH = 7;
@@ -84,11 +101,58 @@ function monthsBetween(from: string, to: string): string[] {
   return keys;
 }
 
-/** Signed amounts to add per account id. */
-type Deltas = Map<string, number>;
+type Flows = Record<FlowCategory, number>;
 
-function addDelta(deltas: Deltas, accountId: string, amount: number): void {
-  deltas.set(accountId, (deltas.get(accountId) ?? 0) + amount);
+/** Signed amounts to add per account id, split by category. */
+type Deltas = Map<string, Flows>;
+
+const emptyFlows = (): Flows => ({
+  income: 0,
+  transferIn: 0,
+  transferOut: 0,
+  charge: 0,
+  card: 0,
+  other: 0,
+});
+
+function addDelta(
+  deltas: Deltas,
+  accountId: string,
+  category: FlowCategory,
+  amount: number
+): void {
+  const flows = deltas.get(accountId) ?? emptyFlows();
+  deltas.set(accountId, { ...flows, [category]: flows[category] + amount });
+}
+
+/** Sum of every category of an account's flows (0 when none). */
+function totalOf(deltas: Deltas, accountId: string): number {
+  const flows = deltas.get(accountId);
+  return flows ? Object.values(flows).reduce((acc, v) => acc + v, 0) : 0;
+}
+
+/** Category of a transaction, first match wins. */
+function classifyTransaction(
+  tx: Transaction,
+  paymentTransactionIds: Set<string>
+): FlowCategory {
+  if (tx.incomeId) return 'income';
+  if (tx.transferRole === 'SOURCE') return 'transferOut';
+  if (tx.transferRole === 'TARGET') return 'transferIn';
+  return paymentTransactionIds.has(tx.id) ? 'charge' : 'other';
+}
+
+/** Payment amount in its account currency (D5); raw without a rate. */
+function inAccountCurrency(
+  payment: Payment,
+  account: Account | undefined,
+  rate: number | null
+): number {
+  if (!account || rate === null || payment.currency === account.currency)
+    return payment.amount;
+  return payment.currency === 'CHF'
+    ? counterValue(payment.amount, rate)
+    : payment.amount / rate;
 }
 
 /** Lower bounds (exclusive days, inclusive month) of the flows counted. */
@@ -123,13 +187,21 @@ function monthOnly(input: ProjectionInput): FlowWindow {
 function futureFlows(input: ProjectionInput, window: FlowWindow): Deltas {
   const { transactions, monthKey } = input;
   const lastDay = `${monthKey}${LAST_DAY_SUFFIX}`;
-  const deltas: Deltas = new Map<string, number>();
+  const deltas: Deltas = new Map();
+  const paymentTransactionIds = new Set(
+    input.payments.flatMap((p) => (p.transactionId ? [p.transactionId] : []))
+  );
 
   // 1. Transactions dated after today (confirmed income, SOURCE legs, ahead).
   for (const tx of transactions) {
     const day = toDay(tx.date);
     if (day > window.txAfter && day <= lastDay)
-      addDelta(deltas, tx.accountId, tx.amount);
+      addDelta(
+        deltas,
+        tx.accountId,
+        classifyTransaction(tx, paymentTransactionIds),
+        tx.amount
+      );
   }
 
   // 2. Due incomes not confirmed yet, at their planned amount.
@@ -150,18 +222,24 @@ function futureFlows(input: ProjectionInput, window: FlowWindow): Deltas {
     for (const entry of entries) {
       const accountId = incomeAccount.get(entry.incomeId);
       if (!entry.confirmed && accountId)
-        addDelta(deltas, accountId, entry.amount);
+        addDelta(deltas, accountId, 'income', entry.amount);
     }
   }
 
   // 3. PENDING payments due by the end of the month, overdue and provisioned included.
   const chargeAccount = new Map(input.charges.map((c) => [c.id, c.accountId]));
+  const accountById = new Map(input.accounts.map((a) => [a.id, a]));
   for (const payment of input.payments) {
     const accountId = chargeAccount.get(payment.chargeId);
     if (payment.status !== 'PENDING' || !accountId) continue;
     const due = toDay(payment.dueDate);
     if (due > window.after && due <= lastDay)
-      addDelta(deltas, accountId, -payment.amount);
+      addDelta(
+        deltas,
+        accountId,
+        'charge',
+        -inAccountCurrency(payment, accountById.get(accountId), input.rate)
+      );
   }
 
   return deltas;
@@ -169,7 +247,7 @@ function futureFlows(input: ProjectionInput, window: FlowWindow): Deltas {
 
 /** Transfer and card flows inside the window. */
 function settlementFlows(input: ProjectionInput, window: FlowWindow): Deltas {
-  const deltas: Deltas = new Map<string, number>();
+  const deltas: Deltas = new Map();
   const { accounts, transactions, today, monthKey } = input;
   const lastDay = `${monthKey}${LAST_DAY_SUFFIX}`;
   const byId = new Map(accounts.map((a) => [a.id, a]));
@@ -193,7 +271,7 @@ function settlementFlows(input: ProjectionInput, window: FlowWindow): Deltas {
       target.currency,
       tr.rateEstimated
     );
-    addDelta(deltas, target.id, amount);
+    addDelta(deltas, target.id, 'transferIn', amount);
   }
 
   // 5. Next billing of each credit card linked to a settlement account.
@@ -204,8 +282,8 @@ function settlementFlows(input: ProjectionInput, window: FlowWindow): Deltas {
     if (!billing.nextBillingDate || billing.encours <= 0) continue;
     const billingDay = format(billing.nextBillingDate, 'yyyy-MM-dd');
     if (billingDay <= window.after || billingDay > lastDay) continue;
-    addDelta(deltas, card.id, billing.encours);
-    addDelta(deltas, card.linkedAccountId, -billing.encours);
+    addDelta(deltas, card.id, 'card', billing.encours);
+    addDelta(deltas, card.linkedAccountId, 'card', -billing.encours);
   }
   return deltas;
 }
@@ -213,38 +291,65 @@ function settlementFlows(input: ProjectionInput, window: FlowWindow): Deltas {
 /** All flows of a window (cash flows, then transfers and cards). */
 function windowFlows(input: ProjectionInput, window: FlowWindow): Deltas {
   const deltas = futureFlows(input, window);
-  for (const [id, amount] of settlementFlows(input, window))
-    addDelta(deltas, id, amount);
+  for (const [id, flows] of settlementFlows(input, window))
+    for (const category of Object.keys(flows) as FlowCategory[])
+      if (flows[category] !== 0)
+        addDelta(deltas, id, category, flows[category]);
   return deltas;
 }
 
 const roundCents = (value: number): number => Math.round(value * 100) / 100 + 0;
 
+/** Start, kind and flows of one account on the path the projection takes. */
+interface AccountPath {
+  start: number;
+  startKind: BalanceExplanation['startKind'];
+  deltas: Deltas;
+}
+
+/** Paths of a projection: window flows, shared by balances and explanations. */
+function projectionPaths(input: ProjectionInput): {
+  state: MonthState;
+  pathOf: (account: Account) => AccountPath;
+} {
+  const { transactions, today, monthKey } = input;
+  const state = computeMonthState(monthKey, today);
+  const asOf = state === 'past' ? endOfMonthDate(monthKey) : today;
+  const overrides = state === 'past' ? {} : (input.startOverrides ?? {});
+  const active = input.accounts.filter((a) => a.status === 'ACTIVE');
+  const none: Deltas = new Map();
+  const deltas =
+    state === 'past' ? none : windowFlows(input, sinceToday(input));
+  const anchoredDeltas = active.some((a) => a.id in overrides)
+    ? windowFlows(input, monthOnly(input))
+    : none;
+  const pathOf = (account: Account): AccountPath => {
+    if (account.id in overrides)
+      return {
+        start: overrides[account.id],
+        startKind: 'saved',
+        deltas: anchoredDeltas,
+      };
+    return {
+      start: balanceAsOf(account, transactions, asOf),
+      startKind: state === 'past' ? 'monthEnd' : 'today',
+      deltas,
+    };
+  };
+  return { state, pathOf };
+}
+
 export function computeProjectedBalance(
   input: ProjectionInput
 ): ProjectedBalance {
-  const { accounts, transactions, today, monthKey, rate } = input;
-  const state = computeMonthState(monthKey, today);
-  const active = accounts.filter((a) => a.status === 'ACTIVE');
-
-  const asOf = state === 'past' ? endOfMonthDate(monthKey) : today;
-  const overrides = state === 'past' ? {} : (input.startOverrides ?? {});
-  const isAnchored = (id: string): boolean => id in overrides;
-  const deltas: Deltas =
-    state === 'past'
-      ? new Map<string, number>()
-      : windowFlows(input, sinceToday(input));
-  const anchoredDeltas: Deltas = active.some((a) => isAnchored(a.id))
-    ? windowFlows(input, monthOnly(input))
-    : new Map<string, number>();
+  const { accounts, today, rate } = input;
+  const { state, pathOf } = projectionPaths(input);
 
   const balances: Record<string, number> = {};
-  for (const account of active) {
+  for (const account of accounts.filter((a) => a.status === 'ACTIVE')) {
+    const path = pathOf(account);
     balances[account.id] = roundCents(
-      isAnchored(account.id)
-        ? overrides[account.id] + (anchoredDeltas.get(account.id) ?? 0)
-        : balanceAsOf(account, transactions, asOf) +
-            (deltas.get(account.id) ?? 0)
+      path.start + totalOf(path.deltas, account.id)
     );
   }
 
@@ -255,4 +360,36 @@ export function computeProjectedBalance(
     rate ? { rate, rateDate: today.toISOString() } : null
   );
   return { state, balances, totalEur };
+}
+
+/**
+ * Breakdown of one ACTIVE account's projected balance: `start` + Σ `flows`
+ * = `end` (cent rounding aside), `end` equal to `computeProjectedBalance`.
+ * Classification, first match wins. Transaction: `incomeId` → income;
+ * `transferRole` SOURCE → transferOut, TARGET → transferIn; id equal to a
+ * payment's `transactionId` → charge; else other. Unconfirmed due income →
+ * income. PENDING payment → charge. Missing TARGET leg of an ESTIMATED
+ * transfer → transferIn. Next card settlement → card (card and settlement
+ * account). Past month: start = real month end, all flows 0.
+ *
+ * @returns null when the account is unknown or not ACTIVE
+ */
+export function explainProjectedBalance(
+  input: ProjectionInput,
+  accountId: string
+): BalanceExplanation | null {
+  const account = input.accounts.find((a) => a.id === accountId);
+  if (!account || account.status !== 'ACTIVE') return null;
+  const { start, startKind, deltas } = projectionPaths(input).pathOf(account);
+  const raw = deltas.get(accountId) ?? emptyFlows();
+  const flows = emptyFlows();
+  for (const category of Object.keys(raw) as FlowCategory[])
+    flows[category] = roundCents(raw[category]);
+  return {
+    accountId,
+    start,
+    startKind,
+    flows,
+    end: roundCents(start + totalOf(deltas, accountId)),
+  };
 }

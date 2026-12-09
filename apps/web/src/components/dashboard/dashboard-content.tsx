@@ -114,9 +114,6 @@ export function DashboardContent(): JSX.Element {
     accountsById,
     chargesById,
     consolidated,
-    dueChargesEur,
-    netOfDueEur,
-    remainingToLiveEur,
     rate,
     wealthView,
     sankeyData,
@@ -164,9 +161,6 @@ export function DashboardContent(): JSX.Element {
       <WealthCard
         consolidated={consolidated}
         rate={rate}
-        dueChargesEur={dueChargesEur}
-        netOfDueEur={netOfDueEur}
-        remainingToLiveEur={remainingToLiveEur}
         view={wealthView}
         selectedMonth={selectedMonth}
       />
