@@ -11,6 +11,7 @@
 
 import { JSX, ReactNode, useState } from 'react';
 import { Button } from '@/components/ui/button';
+import { FormError } from '@/components/form/form-error';
 import { Loader2 } from 'lucide-react';
 
 interface EditableItemProps {
@@ -48,6 +49,7 @@ export function parseAmount(raw: string): number | null {
  * - Local draft state (no shared Record)
  * - Button disabled if parseAmount === null || isPending
  * - Shows current amount as placeholder when draft is empty
+ * - Shows the onConfirm error and keeps the draft when it rejects
  */
 export function EditableItem({
   label,
@@ -60,14 +62,23 @@ export function EditableItem({
   actions,
 }: EditableItemProps): JSX.Element {
   const [draft, setDraft] = useState<string>('');
+  const [error, setError] = useState<string | null>(null);
 
   const parsedDraft = draft ? parseAmount(draft) : null;
   const effectiveAmount = parsedDraft ?? amount;
   const isDisabled = (draft !== '' && parsedDraft === null) || isPending;
 
   const handleConfirm = async (): Promise<void> => {
-    await onConfirm(effectiveAmount);
-    setDraft(''); // Reset draft after confirm
+    setError(null);
+    try {
+      await onConfirm(effectiveAmount);
+      setDraft(''); // Reset draft after confirm
+    } catch (err: unknown) {
+      // Keep the draft so the user can retry or adjust it.
+      setError(
+        err instanceof Error ? err.message : 'La confirmation a échoué.'
+      );
+    }
   };
 
   return (
@@ -102,6 +113,7 @@ export function EditableItem({
           {isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
           {actionLabel}
         </Button>
+        {error && <FormError message={error} />}
         {actions && <div className="w-full">{actions}</div>}
       </div>
     </div>
