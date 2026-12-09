@@ -90,3 +90,4 @@ Proof of failure: `cd apps/web && npx jest __tests__/scenarios/wealth-card-month
 
 ## Handoffs
 - `docs/handoffs/20261209-2254-wealth-card-month-truth.md` — implemented (336cafa), spec updated (f9a37b4), review pending
+- `docs/handoffs/20261209-2258-wealth-card-month-truth.md` — review approved, done, merged (PR 126, 48a7b2f), archived
