@@ -1,7 +1,7 @@
 ---
 id: wealth-card-month-truth
 status: ready
-phase: executing
+phase: review
 branch: feat/wealth-card-month-truth
 tier: medium
 locked_at: fa3ce67

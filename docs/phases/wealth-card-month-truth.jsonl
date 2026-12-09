@@ -3,3 +3,5 @@
 {"seq":3,"ts":"2026-12-09T21:50:48Z","prev":"8874e3549f2650ffae6c42bbcee4a15d556954cb2d13d0bbc8d456c296874f80","ev":{"agents_fw":"phase","from":"framed","to":"tests-locked","head":"36a4e97d3bdfefe326f4cc8abef4d5a4458385f0"}}
 {"seq":4,"ts":"2026-12-09T21:51:18Z","prev":"c4ee853faa255cb075a25bcbb9d5609adc8ccfa8bea4680f17d2acc3b3ac0fd8","ev":{"agents_fw":"phase","from":"tests-locked","to":"executing","head":"36a4e97d3bdfefe326f4cc8abef4d5a4458385f0","base":"36a4e97d3bdfefe326f4cc8abef4d5a4458385f0"}}
 {"seq":5,"ts":"2026-12-09T21:52:06Z","prev":"203d94d8a9c7786bee0607992f338ce394f6eb5436f2e4b70b63040d19c9080e","ev":{"agents_fw":"tests","exit":0,"head":"36a4e97d3bdfefe326f4cc8abef4d5a4458385f0","clean":false}}
+{"seq":6,"ts":"2026-12-09T21:53:43Z","prev":"2f7a5814f78f50fe9d61440f00c15f99a55cbb32b56dab93a1c2815555cecdd6","ev":{"agents_fw":"tests","exit":0,"head":"336cafac480e1ebcd8479af7f9e302813b525b4c","clean":true}}
+{"seq":7,"ts":"2026-12-09T21:53:44Z","prev":"d0cca1bf3daaa654e9073e286d10ccc65f60fcfc8c3c3edfdcac6c926c5826f1","ev":{"agents_fw":"phase","from":"executing","to":"review","head":"336cafac480e1ebcd8479af7f9e302813b525b4c"}}
