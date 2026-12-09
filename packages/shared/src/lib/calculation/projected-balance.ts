@@ -46,6 +46,22 @@ export interface ProjectedBalance {
   totalEur: number | null;
 }
 
+/** Category of a projected flow (spec `wealth-card-month-truth`). */
+export type FlowCategory =
+  'income' | 'transferIn' | 'transferOut' | 'charge' | 'card' | 'other';
+
+/** Where the end-of-month balance of one account comes from. */
+export interface BalanceExplanation {
+  accountId: string;
+  /** Saved start (anchored), today's balance, or the real end of a past month. */
+  start: number;
+  startKind: 'saved' | 'today' | 'monthEnd';
+  /** Signed sum per category, native currency, cent-rounded; every key present (0 when none). */
+  flows: Record<FlowCategory, number>;
+  /** Equals `computeProjectedBalance(input).balances[accountId]`. */
+  end: number;
+}
+
 const MONTH_LENGTH = 7;
 const DAY_LENGTH = 10;
 /** Lexicographic upper bound of any day of a `YYYY-MM` month. */
@@ -255,4 +271,25 @@ export function computeProjectedBalance(
     rate ? { rate, rateDate: today.toISOString() } : null
   );
   return { state, balances, totalEur };
+}
+
+/**
+ * Breakdown of one ACTIVE account's projected balance: `start` + Σ `flows`
+ * = `end` (cent rounding aside), `end` equal to `computeProjectedBalance`.
+ * Classification, first match wins. Transaction: `incomeId` → income;
+ * `transferRole` SOURCE → transferOut, TARGET → transferIn; id equal to a
+ * payment's `transactionId` → charge; else other. Unconfirmed due income →
+ * income. PENDING payment → charge. Missing TARGET leg of an ESTIMATED
+ * transfer → transferIn. Next card settlement → card (card and settlement
+ * account). Past month: start = real month end, all flows 0.
+ *
+ * @returns null when the account is unknown or not ACTIVE
+ */
+export function explainProjectedBalance(
+  input: ProjectionInput,
+  accountId: string
+): BalanceExplanation | null {
+  void input;
+  void accountId;
+  throw new Error('not implemented');
 }

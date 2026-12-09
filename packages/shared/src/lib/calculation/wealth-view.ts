@@ -19,6 +19,7 @@ import { computeMonthPlan } from './month-journey';
 import {
   computeMonthState,
   computeProjectedBalance,
+  type BalanceExplanation,
   type MonthState,
 } from './projected-balance';
 
@@ -50,6 +51,36 @@ export interface WealthView {
   totalEur: number | null;
   /** Expected income and charges of the month; `remaining` = income − charges. */
   budget: { incomeTotal: number; chargesTotal: number; remaining: number };
+  /** Household totals of the month from the same balances; null for a future month. */
+  summary: WealthSummary | null;
+  /** Breakdown per ACTIVE account id; empty for a future month. */
+  explanations: Record<string, BalanceExplanation>;
+}
+
+/** Unpaid payments of earlier months on accounts anchored this month. */
+export interface OverduePayments {
+  count: number;
+  /** EUR, CHF at the rate; null when a CHF payment has no rate. */
+  totalEur: number | null;
+  /** Sorted by `dueDate`, then id. */
+  paymentIds: string[];
+}
+
+export interface WealthSummary {
+  /**
+   * Projected end balances of ACTIVE non-SAVINGS accounts (credit cards
+   * included), EUR (`computeRemainingToLive` with no due charge); null when
+   * a CHF account has no rate.
+   */
+  remainingToLiveEur: number | null;
+  /** Same sum over ACTIVE SAVINGS accounts. */
+  savingsEur: number | null;
+  /**
+   * PENDING payments of non-provisioned charges, due before the first day of
+   * the month, on an account anchored by a start override (current/future
+   * month). Past month: none.
+   */
+  overdue: OverduePayments;
 }
 
 /**
@@ -77,7 +108,15 @@ export function computeWealthView(input: WealthViewInput): WealthView {
     remaining: plan.remaining,
   };
   if (state === 'future') {
-    return { state, kind: 'budget', terms: [], totalEur: null, budget };
+    return {
+      state,
+      kind: 'budget',
+      terms: [],
+      totalEur: null,
+      budget,
+      summary: null,
+      explanations: {},
+    };
   }
   const projection = computeProjectedBalance({
     accounts: input.accounts,
@@ -97,5 +136,8 @@ export function computeWealthView(input: WealthViewInput): WealthView {
     terms: listNetWorthTerms(input.accounts, projection.balances),
     totalEur: projection.totalEur,
     budget,
+    // Stub (wealth-card-month-truth): the Executor computes both.
+    summary: null,
+    explanations: {},
   };
 }
