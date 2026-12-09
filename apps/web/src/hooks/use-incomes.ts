@@ -175,13 +175,11 @@ export function useConfirmIncome(): UseMutationResult<
 
   return useMutation({
     mutationFn: ({ id, input }) => incomesRepository.confirm(id, input),
-    onSuccess: (_, { id }) => {
+    onSuccess: () => {
       void queryClient.invalidateQueries({
         queryKey: transactionQueries.all(),
       });
-      void queryClient.invalidateQueries({
-        queryKey: incomeQueries.detail(id).queryKey,
-      });
+      void queryClient.invalidateQueries({ queryKey: incomeQueries.all() });
     },
   });
 }

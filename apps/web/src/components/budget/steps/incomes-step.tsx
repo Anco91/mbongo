@@ -3,6 +3,8 @@
  *
  * Step 1: Display active income sources for the month, allow confirmation,
  * adjustment, deletion, and creation of new income sources.
+ * A source confirmed for the month shows its confirmed amount
+ * (`computeMonthExpectedIncome` entries), not its planned amount.
  * Uses ItemList + CreatePanel + EditableItem patterns.
  *
  * @module Components/Budget/Steps/IncomesStep
@@ -23,9 +25,14 @@ import {
   CreatePanel,
   DeleteButton,
 } from '@/components/patterns';
+import { useMonthTransactions } from '@/hooks/use-transactions';
 import { StepLayout } from './step-layout';
-import { JSX } from 'react';
-import type { Income } from '@mbongo/shared';
+import { JSX, useMemo } from 'react';
+import {
+  computeMonthExpectedIncome,
+  type ExpectedIncomeEntry,
+  type Income,
+} from '@mbongo/shared';
 
 interface IncomesStepProps {
   month: string;
@@ -38,9 +45,11 @@ interface IncomesStepProps {
 function IncomeRow({
   income,
   month,
+  expected,
 }: {
   income: Income;
   month: string;
+  expected?: ExpectedIncomeEntry;
 }): JSX.Element {
   const confirm = useConfirmIncome();
   const update = useUpdateIncome();
@@ -48,16 +57,19 @@ function IncomeRow({
 
   const isConfirming = confirm.isPending && confirm.variables?.id === income.id;
   const isUpdating = update.isPending && update.variables?.id === income.id;
+  const isConfirmed = expected?.confirmed ?? false;
+  const amount = expected?.amount ?? income.amount;
 
   return (
     <EditableItem
       label={income.label}
       meta={
         <>
-          {income.amount.toFixed(2)} {income.currency} — {income.frequency}
+          {amount.toFixed(2)} {income.currency} — {income.frequency}
+          {isConfirmed && ' — confirmé'}
         </>
       }
-      amount={income.amount}
+      amount={amount}
       currency={income.currency}
       actionLabel="Confirmer"
       isPending={isConfirming || isUpdating}
@@ -79,6 +91,22 @@ function IncomeRow({
 
 export function IncomesStep({ month }: IncomesStepProps): JSX.Element {
   const { data: incomes, isLoading } = useIncomes({ month });
+  const { data: transactions } = useMonthTransactions(month);
+
+  // Confirmed amount of the month replaces the planned one, as in the recap.
+  const expectedById = useMemo(() => {
+    const confirmed = (transactions ?? []).map((t) => ({
+      incomeId: t.incomeId ?? null,
+      budgetMonth: t.budgetMonth ?? null,
+      amount: t.amount,
+    }));
+    const { entries } = computeMonthExpectedIncome(
+      incomes ?? [],
+      confirmed,
+      month
+    );
+    return new Map(entries.map((entry) => [entry.incomeId, entry]));
+  }, [incomes, transactions, month]);
 
   return (
     <StepLayout description="Confirmez vos revenus pour ce mois. Vous pouvez ajuster le montant, créer ou supprimer des sources.">
@@ -86,7 +114,13 @@ export function IncomesStep({ month }: IncomesStepProps): JSX.Element {
         items={incomes}
         isLoading={isLoading}
         emptyState="Aucune source de revenu active pour ce mois."
-        renderItem={(income) => <IncomeRow income={income} month={month} />}
+        renderItem={(income) => (
+          <IncomeRow
+            income={income}
+            month={month}
+            expected={expectedById.get(income.id)}
+          />
+        )}
         footer={
           <CreatePanel
             title="Nouveau revenu"
