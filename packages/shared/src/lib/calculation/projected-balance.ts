@@ -298,7 +298,9 @@ function windowFlows(input: ProjectionInput, window: FlowWindow): Deltas {
   return deltas;
 }
 
-const roundCents = (value: number): number => Math.round(value * 100) / 100 + 0;
+/** Rounds to the cent; `+ 0` turns -0 into 0. Shared with `wealth-view.ts`. */
+export const roundCents = (value: number): number =>
+  Math.round(value * 100) / 100 + 0;
 
 /** Start, kind and flows of one account on the path the projection takes. */
 interface AccountPath {
